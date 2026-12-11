@@ -20,7 +20,7 @@
     "enabled": true,
   },
   "triggers": {
-    "crons": ["*/30 * * * *"],
+    "crons": ["*/30 * * * *", "*/5 * * * *"],
   },
   "vars": {
     "APP_URL": "https://clearsquare.in",

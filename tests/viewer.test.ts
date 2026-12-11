@@ -523,7 +523,7 @@ test('contact links preserve selected plot and safely encode project names', () 
   assert.equal(whatsapp.pathname, '/919876543210');
   assert.equal(
     whatsapp.searchParams.get('text'),
-    `I'm interested in plot ${p.label} at Example & Homes. Plot reference: ${p.id}.`,
+    `Hi, I'm interested in Plot ${p.label} at Example & Homes. Could you share the details?\n\nSource: ClearSquare buyer map`,
   );
   assert.equal(
     new URL(links.email!).searchParams.get('subject'),
@@ -531,7 +531,7 @@ test('contact links preserve selected plot and safely encode project names', () 
   );
   assert.equal(
     new URL(contactLinks(d, null).whatsapp!).searchParams.get('text'),
-    "I'm interested in Example & Homes.",
+    "Hi, I'm interested in Example & Homes. Could you share the available plots and pricing?\n\nSource: ClearSquare buyer map",
   );
   assert.equal(
     contactLinks({ ...d, project: { ...d.project, whatsapp_phone: '' } }, p).whatsapp,

@@ -110,6 +110,7 @@ export function ViewerActions({
   onProject,
   onEnquire,
   whatsappHref,
+  onWhatsApp,
   selectedLabel,
   onNearby,
   nearbyActive = false,
@@ -121,6 +122,7 @@ export function ViewerActions({
   onProject: () => void;
   onEnquire: () => void;
   whatsappHref?: string | null;
+  onWhatsApp?: () => void;
   selectedLabel?: string;
   onNearby?: () => void;
   nearbyActive?: boolean;
@@ -189,6 +191,7 @@ export function ViewerActions({
           <a
             className={styles.whatsappButton}
             href={whatsappHref}
+            onClick={onWhatsApp}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={

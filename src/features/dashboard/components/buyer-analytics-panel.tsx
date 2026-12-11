@@ -6,6 +6,7 @@ export function BuyerAnalyticsPanel({ buyer }: { buyer: BuyerAnalyticsSummary })
     ['Map visits', buyer.visits],
     ['Visits with a plot opened', buyer.opened_plot],
     ['Visits with an enquiry opened', buyer.opened_enquiry],
+    ['Visits that opened WhatsApp', buyer.opened_whatsapp ?? 0],
     ['Visits with a confirmed enquiry', buyer.saved_enquiry],
     [
       'Visits that opened an enquiry without completing it',
@@ -17,7 +18,7 @@ export function BuyerAnalyticsPanel({ buyer }: { buyer: BuyerAnalyticsSummary })
   return (
     <section className={styles.panel}>
       <h2>Public buyer maps</h2>
-      <p>A visit covers one project in one browser tab. Buyers can enquire directly.</p>
+      <p>A visit covers one project in one browser tab. The WhatsApp count measures opens from the map. Confirmed enquiries are tracked separately.</p>
       <dl className={styles.analyticsMetrics}>
         {metrics.map(([label, count]) => (
           <div key={label}>

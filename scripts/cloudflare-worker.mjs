@@ -12,7 +12,24 @@ export default {
     return previewResponse;
   },
 
-  async scheduled(_controller, env, context) {
+  async scheduled(controller, env, context) {
+    if (controller.cron === '*/5 * * * *') {
+      const secret = env.ENQUIRY_WORKER_SECRET?.trim();
+      if (!secret || !env.APP_URL) return;
+      const request = new Request(new URL('/api/internal/enquiry-notifications', env.APP_URL), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secret}` },
+      });
+      const response = await app.fetch(request, env, context);
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`Scheduled enquiry notifications returned HTTP ${response.status}`);
+      }
+      const { accepted } = await response.json();
+      if (accepted) console.info('Scheduled enquiry notifications accepted', { accepted });
+      return;
+    }
+
     const secret = env.OPERATIONS_CHECK_SECRET?.trim();
     if (!secret || !env.APP_URL) throw new Error('Scheduled QR checks are not configured');
 

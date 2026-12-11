@@ -155,6 +155,7 @@ before(async () => {
     '202612100031_qr_monitor_cadence.sql',
     '202612100032_prevent_duplicate_workspaces.sql',
     '202612110033_inventory_polling_and_notification_counts.sql',
+    '202612110038_whatsapp_analytics.sql',
   ]) {
     await db.exec(
       await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
@@ -1919,6 +1920,8 @@ test('product analytics deduplicates buyer visits, verifies saved enquiries and 
     await record(firstVisit, 'map_viewed');
     await record(firstVisit, 'map_viewed');
     await record(firstVisit, 'plot_opened');
+    await record(firstVisit, 'whatsapp_opened');
+    await record(firstVisit, 'whatsapp_opened');
     await record(firstVisit, 'enquiry_opened');
     await record(secondVisit, 'enquiry_opened');
     await denied(
@@ -1938,6 +1941,7 @@ test('product analytics deduplicates buyer visits, verifies saved enquiries and 
       visits: 2,
       opened_plot: 1,
       opened_enquiry: 2,
+      opened_whatsapp: 1,
       saved_enquiry: 1,
       total_enquiries: 1,
     });
@@ -1964,6 +1968,7 @@ test('product analytics deduplicates buyer visits, verifies saved enquiries and 
       visits: 1,
       opened_plot: 1,
       opened_enquiry: 0,
+      opened_whatsapp: 0,
       saved_enquiry: 0,
       total_enquiries: 0,
     });

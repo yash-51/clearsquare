@@ -256,12 +256,15 @@ export function contactLinks(data: ViewerData, plot: ViewerPlot | null) {
   const context = plot
     ? `I'm interested in plot ${plot.label} at ${data.project.name}. Plot reference: ${plot.id}.`
     : `I'm interested in ${data.project.name}.`;
+  const whatsappMessage = plot
+    ? `Hi, I'm interested in Plot ${plot.label} at ${data.project.name}. Could you share the details?`
+    : `Hi, I'm interested in ${data.project.name}. Could you share the available plots and pricing?`;
   return {
     phone: data.project.contact_phone
       ? `tel:${data.project.contact_phone.replace(/[^+\d]/g, '')}`
       : null,
     whatsapp: /^[1-9]\d{6,14}$/.test(whatsappNumber)
-      ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(context)}`
+      ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`${whatsappMessage}\n\nSource: ClearSquare buyer map`)}`
       : null,
     email: data.project.contact_email
       ? `mailto:${encodeURIComponent(data.project.contact_email)}?subject=${encodeURIComponent(plot ? `${data.project.name} · Plot ${plot.label}` : data.project.name)}&body=${encodeURIComponent(context)}`

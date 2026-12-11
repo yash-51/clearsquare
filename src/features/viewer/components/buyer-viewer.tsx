@@ -394,6 +394,7 @@ export default function BuyerViewer({
         }}
         onEnquire={openContact}
         whatsappHref={contactLinks(data, selected).whatsapp}
+        onWhatsApp={() => recordBuyerStep('whatsapp_opened')}
         selectedLabel={selected?.label}
         nearbyActive={Boolean(nearbySelection)}
         onNearby={
