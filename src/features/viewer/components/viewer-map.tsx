@@ -1,0 +1,751 @@
+'use client';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import Map, { Layer, Marker, Popup, Source, type MapRef } from 'react-map-gl/maplibre';
+import * as maplibre from 'maplibre-gl';
+import type { StyleSpecification } from 'maplibre-gl';
+import { Bookmark, Move } from 'lucide-react';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { ViewerData } from '../model';
+import { createPlanScene } from '../scene';
+import styles from '../viewer.module.css';
+import chrome from '../viewer-chrome.module.css';
+import { withSatelliteFocus } from '../satellite-focus';
+import { planPalette as palette, type PlotStatusColors } from '../palette';
+import { PlanArtworkLayer } from './plan-artwork-layer';
+import { AmenityAssetsLayer } from './amenity-assets-layer';
+import { SitePresentationLayer } from './site-presentation-layer';
+import { SiteContextLayer } from './site-context-layer';
+import { PhaseTwoAdjustment } from './phase-two-adjustment';
+import type { usePhaseTwoAdjustment } from './use-phase-two-adjustment';
+import adjustmentStyles from '../phase-two-adjustment.module.css';
+import { getSiteContext, siteContextBounds } from '../site-context';
+import { PlanFallback } from './plan-fallback';
+import { MapCompass } from './map-compass';
+import { MapCameraControls } from './map-camera-controls';
+import { NearbyMapMarkers, NearbyMapBar } from './nearby-map';
+import { mappedNearbyPlaces, nearbyBounds, type NearbySelection } from '../nearby';
+import cardStyles from '../plot-card.module.css';
+import { nearbyPadding, plotSummaryPan, viewerPadding } from '../viewport';
+import type { PlacementTransform } from '@/features/alignment/visual-model';
+import type { SatellitePreview } from '@/features/maps/preview-model';
+import type { SatelliteTile } from '@/features/maps/tile-transport';
+import { MIN_PREVIEW_ZOOM } from '@/features/maps/preview-model';
+import type { Point } from '@/lib/geometry';
+
+maplibre.setWorkerUrl(
+  new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString(),
+);
+const plotPopupOffset = 18;
+const overhead = { pitch: 0, bearing: 0 };
+const crystalCityPerspective = { pitch: 38, bearing: 46 };
+const standardPerspective = { pitch: 52, bearing: -20 };
+const mapStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': palette.background } },
+  ],
+};
+export type ViewerMapProps = {
+  data: ViewerData;
+  phaseTwoAdjustment: ReturnType<typeof usePhaseTwoAdjustment>;
+  bottomInset: number;
+  showStatus?: boolean;
+  statusColors: PlotStatusColors;
+  selectedCard?: ReactNode;
+  selected: string | null;
+  saved: string[];
+  matches: string[] | null;
+  onSelect: (id: string) => void;
+  onAmenities?: () => void;
+  onExplore?: () => void;
+  nearbySelection?: NearbySelection | null;
+  onNearbySelect?: (id: string | null) => void;
+  onNearbyClose?: () => void;
+  placement?: PlacementTransform;
+  landscaping?: boolean;
+  mapRef?: RefObject<MapRef | null>;
+  onImageryError?: (tile: SatelliteTile) => void;
+  satellite?: {
+    preview: SatellitePreview;
+    style: StyleSpecification;
+    copyright: string;
+    visible: boolean;
+    expired: boolean;
+  };
+};
+export default function ViewerMap({
+  data,
+  phaseTwoAdjustment: adjustment,
+  bottomInset,
+  showStatus = false,
+  statusColors,
+  selectedCard,
+  selected,
+  saved,
+  matches,
+  onSelect,
+  onAmenities,
+  onExplore,
+  nearbySelection,
+  onNearbySelect,
+  onNearbyClose,
+  placement,
+  landscaping = true,
+  satellite,
+  mapRef,
+  onImageryError,
+}: ViewerMapProps) {
+  // Geometry stays fixed across inventory refreshes, preserving camera and map session.
+  const geometry = useRef(data).current;
+  const scene = useMemo(() => createPlanScene(geometry, placement), [geometry, placement]);
+  const baseContext = placement ? getSiteContext(geometry) : null;
+  const savedContext = useMemo(
+    () =>
+      baseContext && adjustment.saved ? getSiteContext(geometry, adjustment.saved) : baseContext,
+    [baseContext, geometry, adjustment.saved],
+  );
+  const draft = adjustment.draft;
+  const adjustingPhaseTwo = Boolean(draft);
+  const context = useMemo(
+    () => (savedContext && draft ? getSiteContext(geometry, draft, false) : savedContext),
+    [draft, geometry, savedContext],
+  );
+  const phaseThreeMouth = useMemo((): [Point, Point] | undefined => {
+    if (!baseContext) return;
+    const access = geometry.features.find(
+      ({ kind, label }) => kind === 'road' && /access road/i.test(label),
+    );
+    if (!access) return;
+    const ends = access.ring
+      .slice(0, -1)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2);
+    if (ends.length !== 2) return;
+    const [west, east] = ends.sort((a, b) => a[0] - b[0]);
+    return [scene.toDisplay(west), scene.toDisplay(east)];
+  }, [baseContext, geometry, scene]);
+  const phaseThreeLabel = useMemo(() => {
+    if (!baseContext) return;
+    const points = geometry.plots.flatMap(({ ring }) => ring);
+    const xs = points.map(([x]) => x);
+    const top = Math.min(...points.map(([, y]) => y));
+    return scene.toDisplay([(Math.min(...xs) + Math.max(...xs)) / 2, top]);
+  }, [baseContext, geometry.plots, scene]);
+  const siteBounds = useMemo(
+    () => (savedContext ? siteContextBounds(scene.bounds, savedContext) : scene.bounds),
+    [scene.bounds, savedContext],
+  );
+  const parcels = useMemo(() => {
+    const colors = new globalThis.Map(data.plots.map((p) => [p.id, statusColors[p.status]]));
+    return {
+      ...scene.plots,
+      features: scene.plots.features.map((f) => ({
+        ...f,
+        properties: { ...f.properties, inventoryColor: colors.get(String(f.properties?.id)) },
+      })),
+    };
+  }, [scene, data.plots, statusColors]);
+  const { west, east, north, south } = satellite?.preview.bounds ?? {};
+  const nearbyPlaces = useMemo(
+    () =>
+      placement &&
+      west !== undefined &&
+      east !== undefined &&
+      north !== undefined &&
+      south !== undefined
+        ? mappedNearbyPlaces(data.nearby, { west, east, north, south })
+        : [],
+    [data.nearby, west, east, north, south, placement],
+  );
+  const showingNearby = Boolean(
+    nearbySelection && placement && satellite?.visible && nearbyPlaces.length,
+  );
+  const viewBounds = useMemo(
+    () =>
+      showingNearby
+        ? nearbyBounds(siteBounds, nearbyPlaces, nearbySelection?.id ?? null)
+        : siteBounds,
+    [showingNearby, nearbySelection, nearbyPlaces, siteBounds],
+  );
+  const internalMap = useRef<MapRef>(null);
+  const map = mapRef ?? internalMap;
+  const plotPopup = useRef<maplibre.Popup>(null);
+  const compassNeedle = useRef<SVGSVGElement>(null);
+  const selectedLabel = scene.labels.find((label) => label.id === selected);
+  const showingCard = Boolean(selectedCard);
+  const [fallback, setFallback] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [short, setShort] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const initialOrientation =
+    baseContext && !adjustment.enabled && geometry.project.perspective_enabled
+      ? crystalCityPerspective
+      : overhead;
+  const projectOrientation = useRef(initialOrientation);
+  const [camera, setCamera] = useState({ ...initialOrientation, zoom: null as number | null });
+  const perspective = camera.pitch >= 5;
+  const [labels, setLabels] = useState<string[]>([]);
+  const [referenceLabels, setReferenceLabels] = useState<string[]>([]);
+  const [featureLabels, setFeatureLabels] = useState<string[]>([]);
+  const [amenityVisibility, setAmenityVisibility] = useState({
+    assets: [] as string[],
+    labels: [] as string[],
+  });
+  const [projectZoom, setProjectZoom] = useState<number | null>(null);
+  const nearbyVisible =
+    showingNearby ||
+    Boolean(
+      placement &&
+      satellite?.visible &&
+      projectZoom !== null &&
+      camera.zoom !== null &&
+      camera.zoom < projectZoom - 2,
+    );
+  const focusedStyle = useMemo(
+    () => (satellite ? withSatelliteFocus(satellite.style, projectZoom) : mapStyle),
+    [satellite?.style, projectZoom],
+  );
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 760px)'),
+      motion = window.matchMedia('(prefers-reduced-motion: reduce)'),
+      shortViewport = window.matchMedia('(max-height: 600px)');
+    const update = () => {
+      setCompact(mobile.matches);
+      setShort(shortViewport.matches);
+      setReduced(motion.matches);
+    };
+    update();
+    mobile.addEventListener('change', update);
+    shortViewport.addEventListener('change', update);
+    motion.addEventListener('change', update);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('webgl2');
+    if (!context) setFallback(true);
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    return () => {
+      mobile.removeEventListener('change', update);
+      shortViewport.removeEventListener('change', update);
+      motion.removeEventListener('change', update);
+    };
+  }, []);
+  const padding = (pitched = false) => {
+    const container = map.current?.getContainer();
+    const width = container?.clientWidth ?? 440;
+    const height = container?.clientHeight ?? 844;
+    // Keep Crystal City's west entrance clear of the desktop availability legend.
+    const inset = savedContext && !showingNearby && width > 760 ? 285 : bottomInset;
+    const frame = (showingNearby ? nearbyPadding : viewerPadding)(width, height, inset);
+    if (pitched && savedContext && !showingNearby) {
+      // Bring the Phase 3 plots toward the middle and leave the foreground in frame.
+      if (width > 760) {
+        frame.top *= 0.62;
+        frame.bottom *= 0.5;
+        frame.right = Math.min(width * 0.17, 225);
+      } else if (height > width) {
+        frame.top = Math.min(frame.top, Math.max(110, height * 0.17));
+        frame.bottom = Math.min(frame.bottom, Math.max(155, height * 0.235));
+        frame.left = 12;
+        frame.right = 58;
+      }
+    }
+    return frame;
+  };
+  const fitView = (orientation: typeof overhead, duration: number) => {
+    const current = map.current;
+    if (!current) return;
+    const maxZoom = satellite?.preview.maxZoom ?? 22;
+    const options = {
+      absolutePadding: true,
+      padding: padding(orientation.pitch >= 5),
+      maxZoom,
+      ...orientation,
+      linear: true,
+      duration,
+    };
+    const fitted = current.cameraForBounds(viewBounds, options);
+    if (!fitted || fitted.zoom === undefined) return;
+    const entranceFraming =
+      savedContext &&
+      !showingNearby &&
+      orientation.pitch === crystalCityPerspective.pitch &&
+      orientation.bearing === crystalCityPerspective.bearing;
+    // The geographic bounding box includes empty corners beside the diagonal plan.
+    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : 0));
+    current.easeTo({ ...fitted, ...orientation, zoom, duration });
+  };
+  const fit = () => {
+    const current = map.current;
+    if (!current) return;
+    // Calibrate to the whole project's unselected viewport, never the current zoom.
+    const container = current.getContainer();
+    if (container.clientWidth < 100 || container.clientHeight < 120) return;
+    const camera = current.cameraForBounds(siteBounds, {
+      absolutePadding: true,
+      padding: viewerPadding(container.clientWidth, container.clientHeight, 120),
+      maxZoom: satellite?.preview.maxZoom ?? 22,
+      bearing: 0,
+    });
+    if (camera?.zoom !== undefined) setProjectZoom(camera.zoom);
+    fitView(showingNearby ? overhead : projectOrientation.current, 0);
+  };
+  const syncCamera = () => {
+    const current = map.current;
+    if (!current) return;
+    const orientation = { pitch: current.getPitch(), bearing: current.getBearing() };
+    if (!showingNearby && !adjustingPhaseTwo) projectOrientation.current = orientation;
+    if (compassNeedle.current)
+      compassNeedle.current.style.transform = `rotate(${-orientation.bearing}deg)`;
+    setCamera({ ...orientation, zoom: current.getZoom() });
+  };
+  const updateLabels = () => {
+    const current = map.current;
+    if (!current) return;
+    // Bounded DOM labels, recomputed after gestures rather than on every camera frame.
+    const nextLabels = scene.labels
+      .filter((p) => {
+        const center = current.project(p.position);
+        const nearby = current.project(p.widthPoint);
+        return (
+          Math.hypot(nearby.x - center.x, nearby.y - center.y) * 2 >
+          Math.max(28, p.label.length * 7 + 10)
+        );
+      })
+      .slice(0, 100)
+      .map((p) => p.id);
+    setLabels((previous) => (previous.join() === nextLabels.join() ? previous : nextLabels));
+    const nextReferenceLabels =
+      context?.phaseTwo.labels
+        .filter((plot) => {
+          const center = current.project(plot.position);
+          const width = current.project(plot.widthPoint);
+          const height = current.project(plot.heightPoint);
+          return (
+            Math.hypot(width.x - center.x, width.y - center.y) * 2 >= 18 &&
+            Math.hypot(height.x - center.x, height.y - center.y) * 2 >= 15
+          );
+        })
+        .map((plot) => plot.label) ?? [];
+    setReferenceLabels((previous) =>
+      previous.join() === nextReferenceLabels.join() ? previous : nextReferenceLabels,
+    );
+    const nextFeatures = [...scene.artwork.labels, ...(context?.phaseTwo.artwork.labels ?? [])]
+      .filter((label) => {
+        const a = current.project(label.ends[0]),
+          b = current.project(label.ends[1]);
+        return (
+          Math.hypot(a.x - b.x, a.y - b.y) >
+          (label.kind === 'amenity' ? 32 : Math.max(90, label.text.length * 7 + 20))
+        );
+      })
+      .map((label) => label.id);
+    setFeatureLabels((previous) =>
+      previous.join() === nextFeatures.join() ? previous : nextFeatures,
+    );
+    const nextAmenities = { assets: [] as string[], labels: [] as string[] };
+    const pitched = current.getPitch() >= 5;
+    for (const asset of scene.amenityAssets.assets) {
+      const a = current.project(asset.extent[0]),
+        b = current.project(asset.extent[1]),
+        c = current.project(asset.extent[2]);
+      const width = Math.hypot(a.x - b.x, a.y - b.y),
+        height = Math.hypot(c.x - (a.x + b.x) / 2, c.y - (a.y + b.y) / 2) * 2;
+      if (pitched ? Math.max(width, height) > 8 : Math.min(width, height) > 22)
+        nextAmenities.assets.push(asset.id);
+      if (width > 125 && height > 135) nextAmenities.labels.push(asset.id);
+    }
+    setAmenityVisibility((previous) =>
+      previous.assets.join() === nextAmenities.assets.join() &&
+      previous.labels.join() === nextAmenities.labels.join()
+        ? previous
+        : nextAmenities,
+    );
+  };
+  useEffect(() => {
+    if (!ready || fallback || adjustingPhaseTwo) return;
+    fit();
+  }, [ready, fallback, compact, short, reduced, scene, bottomInset, viewBounds, adjustingPhaseTwo]);
+  useEffect(() => {
+    if (!ready || fallback || !selected || !showingCard) return;
+    const label = scene.labels.find((p) => p.id === selected);
+    const current = map.current;
+    if (!label || !current) return;
+    const container = current.getContainer();
+    const offset = plotSummaryPan(
+      current.project(label.position),
+      container.clientWidth,
+      container.clientHeight,
+      (plotPopup.current?.getElement()?.offsetHeight ?? 0) + plotPopupOffset,
+    );
+    if (Math.hypot(...offset) > 1) current.panBy(offset, { duration: reduced ? 0 : 250 });
+  }, [selected, showingCard, ready, fallback, compact, short, reduced, scene]);
+  const togglePerspective = () => {
+    onExplore?.();
+    const next = (map.current?.getPitch() ?? 0) < 5;
+    const angled = savedContext ? crystalCityPerspective : standardPerspective;
+    fitView(next ? angled : overhead, reduced ? 0 : 450);
+  };
+  const initialFit = {
+    ...projectOrientation.current,
+    padding: { top: 100, bottom: 120, left: 25, right: 45 },
+    linear: true,
+  } satisfies maplibre.FitBoundsOptions;
+  return (
+    <>
+      <div className={styles.map} aria-label="Interactive project layout">
+        {fallback ? (
+          <PlanFallback
+            data={data}
+            scene={scene}
+            selected={selected}
+            saved={saved}
+            matches={matches}
+            landscaping={landscaping}
+            showStatus={showStatus}
+            statusColors={statusColors}
+            onSelect={onSelect}
+            onAmenities={onAmenities}
+          />
+        ) : (
+          <Map
+            ref={map}
+            mapLib={maplibre}
+            initialViewState={{
+              bounds: siteBounds,
+              ...projectOrientation.current,
+              fitBoundsOptions: initialFit,
+            }}
+            mapStyle={focusedStyle}
+            attributionControl={false}
+            minZoom={satellite ? MIN_PREVIEW_ZOOM : 10}
+            // Magnify vector facility details while the raster source remains capped
+            // at the approved imagery zoom; this does not request higher-zoom tiles.
+            maxZoom={satellite ? Math.min(24, satellite.preview.maxZoom + 2) : 24}
+            maxBounds={
+              satellite
+                ? [
+                    satellite.preview.bounds.west,
+                    satellite.preview.bounds.south,
+                    satellite.preview.bounds.east,
+                    satellite.preview.bounds.north,
+                  ]
+                : undefined
+            }
+            renderWorldCopies={false}
+            refreshExpiredTiles={false}
+            maxPitch={60}
+            onLoad={() => {
+              setReady(true);
+              syncCamera();
+              updateLabels();
+            }}
+            onIdle={updateLabels}
+            onResize={() => {
+              if (ready && !adjustingPhaseTwo) fit();
+            }}
+            onRotate={(event) => {
+              if (compassNeedle.current)
+                compassNeedle.current.style.transform = `rotate(${-event.viewState.bearing}deg)`;
+            }}
+            onMoveEnd={() => {
+              updateLabels();
+              syncCamera();
+            }}
+            onDragStart={() => onExplore?.()}
+            onZoomStart={(event) => {
+              if (event.originalEvent) onExplore?.();
+            }}
+            onClick={(event) => {
+              const id = event.features?.[0]?.properties?.id;
+              if (typeof id === 'string' && data.plots.some((p) => p.id === id)) onSelect(id);
+            }}
+            interactiveLayerIds={['parcels-fill']}
+            onError={(event) => {
+              if (event.error?.name === 'AbortError') return;
+              if (satellite) {
+                const imagery = event as typeof event & {
+                  sourceId?: string;
+                  tile?: { tileID: { canonical: SatelliteTile } };
+                };
+                if (imagery.sourceId === 'satellite' && imagery.tile)
+                  onImageryError?.(imagery.tile.tileID.canonical);
+              } else setFallback(true);
+            }}
+            dragRotate
+            touchZoomRotate
+            touchPitch
+            cooperativeGestures={false}
+            keyboard
+            style={{ width: '100%', height: '100%' }}
+          >
+            <Source id="plan-roads" type="geojson" data={scene.roads}>
+              <Layer id="plan-roads-fill" type="fill" paint={{ 'fill-color': palette.road }} />
+              <Layer
+                id="plan-roads-casing"
+                type="line"
+                paint={{ 'line-color': palette.roadShadow, 'line-width': 3, 'line-opacity': 0.7 }}
+              />
+              <Layer
+                id="plan-roads-line"
+                type="line"
+                paint={{ 'line-color': palette.roadEdge, 'line-width': 0.85 }}
+              />
+            </Source>
+            <Source id="plan-amenities" type="geojson" data={scene.amenities}>
+              <Layer
+                id="plan-amenities-fill"
+                type="fill"
+                paint={{ 'fill-color': palette.amenity }}
+              />
+              <Layer
+                id="plan-amenities-line"
+                type="line"
+                paint={{ 'line-color': palette.amenityEdge, 'line-width': 1 }}
+              />
+            </Source>
+            <Source id="plan-parcels" type="geojson" data={parcels}>
+              <Layer
+                id="parcels-fill"
+                type="fill"
+                paint={{
+                  'fill-color': showStatus
+                    ? ['coalesce', ['get', 'inventoryColor'], palette.plot]
+                    : palette.plot,
+                  'fill-opacity': matches
+                    ? [
+                        'case',
+                        [
+                          'any',
+                          ['==', ['get', 'id'], selected ?? ''],
+                          ['in', ['get', 'id'], ['literal', matches]],
+                        ],
+                        1,
+                        0.22,
+                      ]
+                    : 1,
+                }}
+              />
+              <Layer
+                id="parcels-edge"
+                type="line"
+                paint={{
+                  'line-color': palette.plotEdge,
+                  'line-width': 0.85,
+                  'line-opacity': matches
+                    ? ['case', ['in', ['get', 'id'], ['literal', matches]], 1, 0.3]
+                    : 1,
+                }}
+              />
+              <Layer
+                id="parcel-selected-halo"
+                type="line"
+                filter={['==', ['get', 'id'], selected ?? '']}
+                paint={{ 'line-color': palette.selected, 'line-width': 7, 'line-opacity': 0.35 }}
+              />
+              <Layer
+                id="parcel-selected-outline"
+                type="line"
+                filter={['==', ['get', 'id'], selected ?? '']}
+                paint={{ 'line-color': palette.selectedEdge, 'line-width': 2.2 }}
+              />
+            </Source>
+            <SitePresentationLayer
+              site={scene.site}
+              landscaping={landscaping}
+              perspective={perspective}
+            />
+            {context && (!nearbyVisible || adjustingPhaseTwo) && (
+              <SiteContextLayer
+                context={context}
+                visibleLabels={adjustingPhaseTwo ? [] : referenceLabels}
+                visibleRoadLabels={adjustingPhaseTwo ? [] : featureLabels}
+                phaseThreeMouth={phaseThreeMouth}
+                phaseThreeLabel={phaseThreeLabel}
+                landscaping={landscaping}
+                perspective={perspective}
+                showStatus={showStatus}
+                statusColors={statusColors}
+                opacity={adjustingPhaseTwo ? adjustment.opacity / 100 : undefined}
+              />
+            )}
+            {draft && (
+              <Marker
+                longitude={draft.longitude}
+                latitude={draft.latitude}
+                draggable
+                onDrag={({ lngLat }) =>
+                  adjustment.setDraft(
+                    (current) =>
+                      current && { ...current, longitude: lngLat.lng, latitude: lngLat.lat },
+                  )
+                }
+              >
+                <span className={adjustmentStyles.handle}>
+                  <Move size={16} aria-hidden="true" /> Move Phase 2
+                </span>
+              </Marker>
+            )}
+            <PlanArtworkLayer
+              prefix="buyer-art"
+              artwork={scene.artwork}
+              landscaping={landscaping && !scene.amenityAssets.assets.length}
+              perspective={perspective}
+              visibleLabels={featureLabels}
+              onAmenities={onAmenities}
+              amenityHeaders={scene.amenityAssets.headers}
+            />
+            {landscaping && (
+              <AmenityAssetsLayer
+                artwork={scene.amenityAssets}
+                visibleAssets={amenityVisibility.assets}
+                visibleLabels={amenityVisibility.labels}
+                perspective={perspective}
+                onAmenities={onAmenities}
+              />
+            )}
+            {scene.labels
+              .filter((p) => p.id === selected || labels.includes(p.id))
+              .map((p) => (
+                <Marker
+                  key={p.id}
+                  longitude={p.position[0]}
+                  latitude={p.position[1]}
+                  pitchAlignment="map"
+                  rotationAlignment="map"
+                >
+                  <button
+                    className={chrome.plotLabel}
+                    data-muted={Boolean(matches && !matches.includes(p.id) && selected !== p.id)}
+                    aria-label={`Plot ${p.label}`}
+                    aria-pressed={selected === p.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(p.id);
+                    }}
+                  >
+                    {saved.includes(p.id) && (
+                      <Bookmark size={9} fill="currentColor" aria-hidden="true" />
+                    )}
+                    {p.label}
+                  </button>
+                </Marker>
+              ))}
+            {selectedCard && selectedLabel && (
+              <Popup
+                ref={plotPopup}
+                longitude={selectedLabel.position[0]}
+                latitude={selectedLabel.position[1]}
+                anchor="bottom"
+                offset={plotPopupOffset}
+                closeButton={false}
+                closeOnClick={false}
+                focusAfterOpen={false}
+                maxWidth="240px"
+                className={cardStyles.popup}
+              >
+                {selectedCard}
+              </Popup>
+            )}
+            {nearbyVisible && onNearbySelect && (
+              <NearbyMapMarkers
+                places={nearbyPlaces}
+                site={{
+                  name: data.project.name,
+                  position: [
+                    (scene.bounds[0][0] + scene.bounds[1][0]) / 2,
+                    (scene.bounds[0][1] + scene.bounds[1][1]) / 2,
+                  ],
+                }}
+                selected={nearbySelection?.id ?? null}
+                onSelect={onNearbySelect}
+              />
+            )}
+          </Map>
+        )}
+      </div>
+      {adjustment.enabled &&
+        context &&
+        !fallback &&
+        (adjustingPhaseTwo || (satellite?.visible && !satellite.expired)) && (
+          <PhaseTwoAdjustment
+            adjustment={adjustment}
+            onStart={() => {
+              onExplore?.();
+              if (nearbySelection) onNearbyClose?.();
+              const current = adjustment.start();
+              map.current?.easeTo({
+                center: [current.longitude, current.latitude],
+                zoom: 19.2,
+                pitch: 0,
+                bearing: 0,
+                duration: reduced ? 0 : 350,
+              });
+            }}
+          />
+        )}
+      {fallback && selectedCard && <div className={cardStyles.fallbackCard}>{selectedCard}</div>}
+      <MapCompass
+        needle={compassNeedle}
+        geographic={Boolean(placement)}
+        disabled={fallback}
+        onReset={() => {
+          onExplore?.();
+          map.current?.rotateTo(0, { duration: reduced ? 0 : 250 });
+        }}
+      />
+      <MapCameraControls
+        disabled={fallback}
+        perspectiveEnabled={data.project.perspective_enabled}
+        pitch={camera.pitch}
+        bearing={camera.bearing}
+        onPerspective={togglePerspective}
+        onZoom={(direction) =>
+          map.current?.zoomTo((map.current?.getZoom() ?? 0) + direction, {
+            duration: reduced ? 0 : 180,
+          })
+        }
+        onFit={() => {
+          if (nearbySelection && onNearbyClose) onNearbyClose();
+          else fit();
+        }}
+        onCamera={(next) => {
+          onExplore?.();
+          map.current?.jumpTo(next);
+        }}
+        onExplore={onExplore}
+      />
+      {nearbySelection && onNearbySelect && onNearbyClose && (
+        <NearbyMapBar
+          places={nearbyPlaces}
+          selected={nearbySelection.id}
+          onSelect={onNearbySelect}
+          onClose={onNearbyClose}
+        />
+      )}
+      {satellite?.visible && !satellite.expired && !fallback && (
+        <footer className={styles.mapAttribution}>
+          <img src="/attribution/google-maps-white.svg" alt="Google Maps" height={16} />
+          <details>
+            <summary>Data sources</summary>
+            <p>{satellite.copyright}</p>
+            <a
+              href="https://cloud.google.com/maps-platform/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Terms
+            </a>{' '}
+            ·{' '}
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+              Privacy
+            </a>
+          </details>
+        </footer>
+      )}
+      <div className={chrome.mapNote}>
+        {placement ? 'Approximate placement' : 'Illustrated layout'} · Landscaping illustrative
+      </div>
+    </>
+  );
+}

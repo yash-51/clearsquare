@@ -1,0 +1,261 @@
+.list header {
+  margin-bottom: 22px;
+}
+.list header p,
+.list li p {
+  color: #c3c1bc;
+  margin-top: 7px;
+}
+.list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.list li {
+  padding: 18px;
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  display: grid;
+  gap: 5px;
+}
+.list li > small,
+.placeCard > small {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 10px;
+  color: #edc479;
+}
+.list li > span {
+  color: #b9b8b4;
+  font-size: 12px;
+}
+.list .explore,
+.list .show {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.list .explore {
+  margin-top: 16px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: #edc479;
+  color: #30271a;
+}
+.list .show {
+  justify-self: start;
+  color: #edc479;
+}
+.marker {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0 !important;
+  overflow: visible;
+  color: #242427 !important;
+}
+.pin {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--place-color);
+  box-shadow: 0 2px 10px #0008;
+}
+.marker[data-labelled='true'] .pin {
+  width: 13px;
+  height: 13px;
+}
+.marker[data-labelled='true'] .pin svg {
+  display: none;
+}
+.marker[aria-pressed='true'] .pin {
+  outline: 5px solid #ffffff50;
+}
+.site {
+  pointer-events: none;
+}
+.waiting {
+  padding: 12px;
+  font-size: 12px;
+  color: #c3c1bc;
+}
+.stem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.stem line {
+  stroke: var(--place-color);
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+.callout {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border: 2px solid var(--place-color);
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #23242b;
+  text-align: left;
+  box-shadow: 0 4px 18px #0005;
+}
+.placeIcon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--place-color);
+}
+.site .placeIcon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+.site .callout {
+  padding: 2px 5px;
+  gap: 6px;
+  background: #f4d391;
+  border-color: #fff3d2;
+}
+.site .calloutText strong {
+  font-size: 10px;
+  line-height: 1.15;
+}
+.calloutText {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.calloutText strong {
+  font-size: 12px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.calloutText small {
+  color: #555961;
+  font-size: 10px;
+  line-height: 1.25;
+}
+.popup :global(.maplibregl-popup-content) {
+  padding: 0;
+  background: #fffdf8;
+  color: #23242b;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px #0007;
+}
+.popup :global(.maplibregl-popup-tip) {
+  border-top-color: #fffdf8;
+}
+.placeCard {
+  padding: 17px;
+  display: grid;
+  gap: 6px;
+  border-top: 4px solid var(--place-color);
+  border-radius: 14px;
+}
+.placeCard > small {
+  color: #555961;
+}
+.placeCard strong {
+  padding-right: 20px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.placeCard > span,
+.placeCard > p {
+  font-size: 11px;
+  color: #555961;
+}
+.placeCard > p {
+  max-height: 72px;
+  overflow-y: auto;
+}
+.placeCard .close {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-height: 32px;
+  min-width: 32px;
+  display: grid;
+  place-items: center;
+}
+.mapBar {
+  position: absolute;
+  bottom: calc(var(--action-bottom) + 68px);
+  left: var(--viewer-gutter);
+  width: var(--utility-width);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  background: #252526f5;
+  box-shadow: 0 6px 25px #0005;
+}
+.mapChoices {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+}
+.mapChoices button {
+  min-height: 44px;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
+  white-space: nowrap;
+  border-radius: 11px;
+  flex-shrink: 0;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapChoices button:first-child {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.mapChoices button small {
+  color: #c3c1bc;
+  font-size: 9px;
+}
+.mapChoices button[aria-pressed='true'] small {
+  color: #4d432f;
+}
+.mapChoices button[aria-pressed='true'] {
+  background: #edc479;
+  color: #30271a;
+}
+.mapBar .back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-left: 1px solid #ffffff24;
+}

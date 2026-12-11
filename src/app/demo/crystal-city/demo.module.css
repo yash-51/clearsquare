@@ -1,0 +1,107 @@
+.demoHero,
+.demoWalkthrough,
+.demoSetup,
+.demoContact {
+  width: var(--content);
+  margin-inline: auto;
+  padding-block: var(--section-space);
+}
+
+.demoHero,
+.demoWalkthrough {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+}
+
+.demoHero > div > h1 {
+  margin-top: 12px;
+  font-size: clamp(36px, 4.8vw, 66px);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.demoHero .demoIntro {
+  max-width: 45ch;
+  margin-top: 18px;
+  font-size: clamp(17px, 1.7vw, 20px);
+}
+
+.demoLocation {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.demoLocation svg {
+  color: var(--accent-light);
+}
+
+.demoMap img,
+.demoPlan img {
+  border-radius: 12px;
+}
+
+.demoPlan {
+  width: min(100%, 330px);
+  justify-self: center;
+}
+
+.demoPlan img {
+  background: #fff;
+  border: 1px solid var(--rule);
+  padding: 16px;
+}
+
+:is(.demoMap, .demoPlan) figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.demoSteps ol {
+  margin-top: 18px;
+}
+
+.demoSteps li {
+  padding-block: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.demoSteps li p,
+.demoContact p {
+  margin-top: 6px;
+}
+
+.demoSetup {
+  padding-block-start: 32px;
+  border-top: 1px solid var(--rule);
+}
+
+.demoSetup ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.demoContact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 760px) {
+  .demoHero,
+  .demoWalkthrough,
+  .demoSetup ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demoSetup ol {
+    gap: 0;
+  }
+}

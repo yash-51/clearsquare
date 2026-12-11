@@ -1,0 +1,120 @@
+import type { FeatureCollection, Polygon } from 'geojson';
+import { polygonCentroid, type Point } from '@/lib/geometry';
+import { inventoryColors } from '@/features/inventory/model';
+import type { ViewerData } from './model';
+import { createLayoutProjection, type PlacementTransform } from '@/features/alignment/visual-model';
+import { createPlanArtwork } from './plan-artwork';
+import { createSitePresentation } from './site-presentation';
+import { createAmenityAssets } from './amenity-assets';
+
+/** A bounded local display scene at an arbitrary origin, NOT geographic placement. */
+export function createPlanScene(data: ViewerData, placement?: PlacementTransform) {
+  const points = [...data.plots.map((p) => p.ring), ...data.features.map((f) => f.ring)].flat();
+  const xs = points.map((p) => p[0]),
+    ys = points.map((p) => p[1]);
+  const minX = Math.min(...xs),
+    minY = Math.min(...ys),
+    maxX = Math.max(...xs),
+    maxY = Math.max(...ys);
+  const width = Math.max(1, maxX - minX),
+    height = Math.max(1, maxY - minY);
+  const cx = (minX + maxX) / 2,
+    cy = (minY + maxY) / 2;
+  // Normalize display extent only. Source areas/units remain independent.
+  const scale = 800 / Math.max(width, height);
+  const metresPerUnit = placement
+    ? placement.span_metres / Math.max(maxX - minX, maxY - minY)
+    : scale;
+  const localDisplay = ([x, y]: Point): Point => {
+    const east = (x - cx) * scale,
+      north = (data.coordinates.yAxis === 'down' ? cy - y : y - cy) * scale;
+    return [
+      ((east / 6378137) * 180) / Math.PI,
+      (Math.atan(Math.sinh(north / 6378137)) * 180) / Math.PI,
+    ];
+  };
+  const toDisplay = placement
+    ? createLayoutProjection(
+        {
+          features: data.features,
+          plots: data.plots.map((p) => ({
+            key: p.id,
+            label: p.label,
+            kind: p.kind,
+            ring: p.ring,
+            source_area: p.sourceArea,
+            area_unit: p.sourceUnit,
+            aliases: p.aliases,
+            note: p.note,
+          })),
+          y_axis: data.coordinates.yAxis,
+        },
+        placement,
+      )
+    : localDisplay;
+  const toSvg = ([x, y]: Point): Point => [x, data.coordinates.yAxis === 'up' ? -y : y];
+  const collection = (
+    objects: {
+      id: string;
+      ring: Point[];
+      label: string;
+      status?: import('@/features/inventory/model').InventoryStatus;
+    }[],
+  ): FeatureCollection<Polygon> => ({
+    type: 'FeatureCollection',
+    features: objects.map((o) => {
+      const ring = o.ring.map(toDisplay);
+      const winding = ring.reduce((sum, p, i) => {
+        const next = ring[(i + 1) % ring.length];
+        return sum + p[0] * next[1] - next[0] * p[1];
+      }, 0);
+      if (winding < 0) ring.reverse();
+      if (ring[0][0] !== ring.at(-1)?.[0] || ring[0][1] !== ring.at(-1)?.[1])
+        ring.push([...ring[0]]);
+      return {
+        type: 'Feature',
+        properties: {
+          id: o.id,
+          label: o.label,
+          inventoryColor: inventoryColors[o.status ?? 'unknown'],
+        },
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      };
+    }),
+  });
+  const featureData = (kind: string) =>
+    collection(data.features.filter((f) => f.kind === kind).map((f) => ({ ...f, id: f.key })));
+  const projected = points.map(toDisplay);
+  const sw: Point = [
+    Math.min(...projected.map((p) => p[0])),
+    Math.min(...projected.map((p) => p[1])),
+  ];
+  const ne: Point = [
+    Math.max(...projected.map((p) => p[0])),
+    Math.max(...projected.map((p) => p[1])),
+  ];
+  return {
+    toDisplay,
+    toSvg,
+    plots: collection(data.plots),
+    roads: featureData('road'),
+    amenities: featureData('amenity'),
+    artwork: createPlanArtwork(data.features, toDisplay, metresPerUnit),
+    amenityAssets: createAmenityAssets(data, toDisplay, metresPerUnit),
+    site: createSitePresentation(data, toDisplay, metresPerUnit),
+    bounds: [sw, ne] as [Point, Point],
+    svgViewBox: `${minX - width * 0.06} ${(data.coordinates.yAxis === 'up' ? -maxY : minY) - height * 0.06} ${width * 1.12} ${height * 1.12}`,
+    labelSize: Math.max(width, height) / 85,
+    labels: data.plots.map((p) => ({
+      id: p.id,
+      label: p.label,
+      position: toDisplay(polygonCentroid(p.ring)),
+      widthPoint: toDisplay([
+        polygonCentroid(p.ring)[0] +
+          (Math.max(...p.ring.map((v) => v[0])) - Math.min(...p.ring.map((v) => v[0]))) / 2,
+        polygonCentroid(p.ring)[1],
+      ]),
+      svg: toSvg(polygonCentroid(p.ring)),
+    })),
+  };
+}

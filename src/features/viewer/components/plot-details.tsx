@@ -1,0 +1,68 @@
+import { Bookmark, MessageCircle } from 'lucide-react';
+import { areaLabels, areaText, type AreaUnit, type ViewerPlot } from '../model';
+import { inventoryLabels, inventoryTime } from '@/features/inventory/model';
+import styles from '../viewer.module.css';
+
+export function PlotDetails({
+  plot,
+  sampleInventory = false,
+  unit,
+  saved,
+  outsideFilter,
+  onSave,
+  onEnquire,
+}: {
+  plot: ViewerPlot;
+  sampleInventory?: boolean;
+  unit: AreaUnit;
+  saved: boolean;
+  outsideFilter: boolean;
+  onSave: () => void;
+  onEnquire: () => void;
+}) {
+  return (
+    <>
+      <div className={styles.plotMetrics}>
+        <div>
+          <small>Source area</small>
+          <strong>{areaText(plot, unit)}</strong>
+        </div>
+        <div>
+          <small>Availability</small>
+          <strong>{inventoryLabels[plot.status]}</strong>
+        </div>
+      </div>
+      <dl className={styles.plotDimensions}>
+        <dt>Dimensions from the plan</dt>
+        <dd>{plot.sourceDimensions || 'Dimensions unavailable'}</dd>
+      </dl>
+      <div className={styles.about}>
+        <p>{plot.askingPrice ?? 'Price on request'}</p>
+        <p>{plot.note || 'Additional plot details have not been supplied.'}</p>
+        {plot.sourceUnit !== unit && (
+          <small>
+            Converted from {plot.sourceArea} {areaLabels[plot.sourceUnit]} in the source plan.
+          </small>
+        )}
+        {outsideFilter && (
+          <p className={styles.filterNotice}>This plot is outside your current filters.</p>
+        )}
+        <p className={styles.disclosure}>
+          {sampleInventory
+            ? 'Local sample availability and price for UI review. Not a sales listing.'
+            : `Availability updated: ${inventoryTime(plot.inventoryUpdatedAt)}`}
+        </p>
+      </div>
+      <div className={styles.dialogActions}>
+        <button className={styles.secondary} onClick={onSave} aria-pressed={saved}>
+          <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} />
+          {saved ? 'Shortlisted' : 'Shortlist'}
+        </button>
+        <button className={styles.primary} onClick={onEnquire}>
+          <MessageCircle size={17} />
+          Enquire
+        </button>
+      </div>
+    </>
+  );
+}

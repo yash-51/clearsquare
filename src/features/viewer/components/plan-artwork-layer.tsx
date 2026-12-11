@@ -1,0 +1,96 @@
+'use client';
+import { Layer, Marker, Source } from 'react-map-gl/maplibre';
+import type { createPlanArtwork } from '../plan-artwork';
+import { planPalette } from '../palette';
+import styles from '../plan-artwork.module.css';
+import type { Point } from '@/lib/geometry';
+import { MapTrees } from './map-trees';
+
+export function PlanArtworkLayer({
+  artwork,
+  prefix,
+  visibleLabels,
+  opacity = 1,
+  landscaping = true,
+  perspective = false,
+  onAmenities,
+  amenityHeaders = {},
+}: {
+  artwork: ReturnType<typeof createPlanArtwork>;
+  prefix: string;
+  visibleLabels?: string[];
+  opacity?: number;
+  landscaping?: boolean;
+  perspective?: boolean;
+  onAmenities?: () => void;
+  amenityHeaders?: Record<string, Point>;
+}) {
+  return (
+    <>
+      <Source id={`${prefix}-lanes`} type="geojson" data={artwork.lanes}>
+        <Layer
+          id={`${prefix}-lane-lines`}
+          type="line"
+          paint={{
+            'line-color': planPalette.roadMarking,
+            'line-width': 1,
+            'line-dasharray': [4, 7],
+            'line-opacity': opacity * 0.48,
+          }}
+        />
+      </Source>
+      {landscaping && (
+        <>
+          <Source id={`${prefix}-gardens`} type="geojson" data={artwork.gardens}>
+            <Layer
+              id={`${prefix}-garden-fill`}
+              type="fill"
+              paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': opacity }}
+            />
+          </Source>
+          <MapTrees
+            id={`${prefix}-trees`}
+            artwork={artwork}
+            perspective={perspective}
+            opacity={opacity}
+          />
+        </>
+      )}
+      {artwork.labels
+        .filter((label) => !visibleLabels || visibleLabels.includes(label.id))
+        .map((label) => (
+          <Marker
+            key={label.id}
+            longitude={(amenityHeaders[label.id] ?? label.position)[0]}
+            latitude={(amenityHeaders[label.id] ?? label.position)[1]}
+            rotation={label.kind === 'road' ? label.rotation : 0}
+            rotationAlignment={label.kind === 'road' ? 'map' : 'viewport'}
+            pitchAlignment={label.kind === 'road' ? 'map' : 'viewport'}
+            anchor={label.kind === 'amenity' && perspective ? 'bottom' : 'center'}
+            offset={label.kind === 'amenity' && perspective ? [0, -12] : undefined}
+            style={{ pointerEvents: label.kind === 'amenity' && onAmenities ? 'auto' : 'none' }}
+          >
+            {label.kind === 'amenity' && onAmenities ? (
+              <button
+                className={styles.amenity}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onAmenities();
+                }}
+                aria-label="View amenities and completion status"
+              >
+                Amenities <span aria-hidden="true">↗</span>
+              </button>
+            ) : (
+              <span
+                className={label.kind === 'road' ? styles.road : styles.amenity}
+                title={label.text}
+              >
+                {label.kind === 'road' ? label.text : 'Amenities'}
+              </span>
+            )}
+          </Marker>
+        ))}
+    </>
+  );
+}

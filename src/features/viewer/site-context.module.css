@@ -1,0 +1,50 @@
+.phase,
+.gate,
+.plot {
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.phase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid #edce7255;
+  border-radius: 10px;
+  background: #242427ed;
+  color: #f2d58b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 3px 18px #0005;
+}
+.soldOut {
+  border-left: 1px solid #edce7255;
+  padding-left: 8px;
+  color: #ffaaa0;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.plot {
+  display: block;
+  color: #1a2826;
+  font-size: 12px;
+  font-weight: 700;
+}
+.gate {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  margin-bottom: 30px;
+  background: #242427eb;
+  color: #ffe073;
+  border: 1px solid #edce7270;
+  border-radius: 10px;
+  box-shadow: 0 4px 22px #0007;
+  font-size: 11px;
+}

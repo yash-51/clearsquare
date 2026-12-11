@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.vercel/
+out/
+.env*
+!.env.example
+tmp/
+output/
+docs/screenshots/
+src/fixtures/source-plans/
+.dev.vars*
+*.tsbuildinfo
+.DS_Store

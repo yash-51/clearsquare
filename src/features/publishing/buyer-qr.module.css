@@ -1,0 +1,33 @@
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin-block: 12px;
+}
+
+.share img {
+  display: block;
+  flex: none;
+  background: white;
+  border: 1px solid #cbd8d0;
+  border-radius: 8px;
+}
+
+.details {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

@@ -1,0 +1,83 @@
+.alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-block: 16px;
+  background: #fff4dd;
+  color: #663d12;
+  border: 1px solid #e9cc94;
+  border-radius: 10px;
+}
+
+.alert a {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  justify-content: space-between;
+}
+
+.section {
+  margin-top: 20px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 12px 14px 12px 0;
+  border-bottom: 1px solid var(--workspace-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th,
+.time {
+  white-space: nowrap;
+}
+
+.table small {
+  display: block;
+  margin-top: 3px;
+}
+
+.issue {
+  color: #873a18;
+  font-weight: 650;
+}
+
+.meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 16px;
+}
+
+.meter {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.meter meter {
+  width: 100%;
+}

@@ -1,0 +1,28 @@
+.freshness {
+  position: absolute;
+  top: 164px;
+  left: 24px;
+  max-width: 210px;
+  z-index: 3;
+  color: #e4e3df;
+  font-size: 11px;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: auto;
+}
+.freshness button,
+.freshness a {
+  color: #ffe18a;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+@media (max-width: 760px) {
+  .freshness {
+    top: 214px;
+    left: 22px;
+    max-width: 190px;
+    font-size: 10px;
+  }
+}

@@ -1,0 +1,127 @@
+.editor {
+  display: grid;
+  grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.editor:fullscreen {
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  overflow: auto;
+  background: #f3f6f4;
+}
+.editor:fullscreen .mapPanel > section {
+  height: calc(100dvh - 180px);
+}
+.mapToolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #32594b;
+}
+.mapToolbar button {
+  min-height: 44px;
+}
+.numericGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.numericGrid input,
+.numericGrid select {
+  width: 100%;
+  min-width: 0;
+}
+.toolSummary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 6px 0;
+  line-height: 1.5;
+}
+.sidebar details > * + * {
+  margin-top: 16px;
+}
+.sidebar {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.sidebar h2 {
+  margin-top: 8px;
+}
+.sidebar p {
+  line-height: 1.65;
+}
+.sidebar a,
+.mapPanel a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mapPanel {
+  position: sticky;
+  top: 22px;
+  min-width: 0;
+}
+.mapPanel > p {
+  margin-top: 12px;
+  line-height: 1.6;
+}
+.adjustments {
+  border: 0;
+  padding: 0;
+  margin-top: 20px;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.adjustments input[type='range'] {
+  padding: 0;
+  min-height: 44px;
+  width: 100%;
+  accent-color: #255e4c;
+  cursor: pointer;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.buttons button {
+  min-height: 44px;
+  flex: 1;
+  white-space: nowrap;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 1150px) {
+  .editor {
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar {
+    display: contents;
+  }
+  .sidebar > section {
+    width: 100%;
+    order: 2;
+  }
+  .sidebar > section:first-child {
+    order: 0;
+  }
+  .mapPanel {
+    order: 1;
+    position: static;
+    width: 100%;
+  }
+}

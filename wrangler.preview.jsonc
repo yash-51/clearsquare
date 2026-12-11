@@ -1,0 +1,31 @@
+{
+  "name": "clearsquare-preview",
+  "account_id": "9ef8917f0219fd0dd9a49e65428f84c7",
+  "main": "scripts/cloudflare-worker.mjs",
+  "compatibility_date": "2026-10-06",
+  // Send QR checks through the public Cloudflare route.
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // The Cloudflare dashboard manages the clearsquare.in/* route.
+  "keep_vars": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "images": {
+    "binding": "IMAGES",
+  },
+  "observability": {
+    "enabled": true,
+  },
+  "triggers": {
+    "crons": ["*/30 * * * *"],
+  },
+  "vars": {
+    "APP_URL": "https://clearsquare.in",
+    "BUYER_SITE_URL": "https://clearsquare.in",
+    "BUYER_CHECK_ALLOW_LEGACY_MARKUP": "false",
+    "CLOUDFLARE_LOGS_URL": "https://dash.cloudflare.com/9ef8917f0219fd0dd9a49e65428f84c7/workers/services/view/clearsquare-preview/production/observability/events",
+  },
+}

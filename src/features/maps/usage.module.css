@@ -1,0 +1,38 @@
+.usage {
+  display: grid;
+  gap: 12px;
+}
+.usage p {
+  margin: 0;
+}
+.categories {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+.categories > div {
+  display: grid;
+  gap: 5px;
+}
+.categories dt {
+  font-weight: 650;
+}
+.categories dd {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.categories meter {
+  width: 100%;
+  height: 10px;
+  accent-color: #256652;
+}
+.categories strong {
+  color: #993c2d;
+  font-size: 0.85rem;
+}
+.timestamp {
+  font-size: 0.85rem;
+  color: #52665f;
+}

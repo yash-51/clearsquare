@@ -1,0 +1,132 @@
+.viewPopover {
+  border: 1px solid #e6e5e135;
+  border-radius: 16px;
+  background: #232324f7;
+  color: #f2f1ed;
+  padding: 8px 14px 14px;
+  width: min(280px, calc(100vw - 28px));
+  box-shadow: 0 16px 48px #0006;
+  margin: 0;
+  inset: auto auto calc(170px + env(safe-area-inset-bottom)) 16px;
+  max-height: calc(100dvh - 200px);
+  overflow: auto;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.viewPopover header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.viewPopover header button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.backgroundOptions {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0 12px;
+}
+.viewPopover .backgroundOptions button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid #eae9e535;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.viewPopover .backgroundOptions button[aria-pressed='true'] {
+  background: #e9e4d3;
+  color: var(--viewer-accent-ink);
+}
+.paletteTrial {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+.paletteTrial legend {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 650;
+}
+.viewPopover .landscapeOption {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  min-height: 60px;
+  border-top: 1px solid #eae9e524;
+  text-align: left;
+  font-size: 13px;
+}
+.landscapeOption small {
+  display: block;
+  color: #b7b6b2;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.checkmark {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #cecdc950;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.landscapeOption[aria-pressed='true'] .checkmark {
+  background: var(--viewer-accent);
+  color: var(--viewer-accent-ink);
+}
+.viewPopover > p {
+  font-size: 11px;
+  color: #b7b6b2;
+  padding-top: 6px;
+}
+
+.dialog {
+  --dialog-visible-height: 100dvh;
+  --dialog-visible-top: 0px;
+}
+@media (max-width: 760px) {
+  .interactions .dialog[open] {
+    position: fixed;
+    top: auto;
+    bottom: max(0px, calc(100dvh - var(--dialog-visible-top) - var(--dialog-visible-height)));
+    height: auto;
+    max-height: min(82dvh, var(--dialog-visible-height));
+    margin: 0 auto;
+    border-radius: 24px 24px 0 0;
+  }
+  .interactions .dialog input:not([type='checkbox']),
+  .dialog select,
+  .dialog textarea {
+    font-size: 16px;
+  }
+  .dialog > div:first-child {
+    padding: 20px 20px 14px;
+    flex-shrink: 0;
+  }
+  .dialog > div:last-child {
+    overscroll-behavior: contain;
+    scroll-padding-block: 16px;
+    padding: 16px 20px 24px;
+  }
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  .viewPopover {
+    inset: 10px 10px auto auto;
+    max-height: calc(100dvh - 20px);
+  }
+  .interactions .dialog[open] {
+    height: var(--dialog-visible-height);
+    max-height: var(--dialog-visible-height);
+    margin-top: 0;
+  }
+}

@@ -1,0 +1,27 @@
+.logo {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border: 1px solid #e4e8e4;
+  border-radius: 7px;
+  background: #f5f6f2;
+}
+
+.logo .image {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 166%;
+  height: 166%;
+  max-width: none;
+  transform: translate(-50%, -50%);
+}
+
+.logo.compact {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+}

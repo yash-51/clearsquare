@@ -1,0 +1,166 @@
+import type { FeatureCollection, LineString } from 'geojson';
+import type { PreparedLayout } from '@/features/layouts/validation';
+import sahyadriPlanting from '@/fixtures/sahyadri-roadside-planting.json';
+import { polygonCentroid, type Point } from '@/lib/geometry';
+import { createAmenityGardens } from './amenity-artwork';
+import { addTree, createTreeArtwork } from './tree-artwork';
+import { insideRing, edgeDistance } from './landscape-geometry';
+export { insideRing } from './landscape-geometry';
+
+type PlanFeature = PreparedLayout['features'][number];
+type ProjectPoint = (point: Point) => Point;
+
+/** The illustrative trees follow this specific source trace and its road junctions. */
+function matchesSahyadriRoads(features: PlanFeature[]) {
+  return Object.entries(sahyadriPlanting.roads).every(([key, ring]) => {
+    const road = features.find((feature) => feature.kind === 'road' && feature.key === key);
+    return (
+      road?.ring.length === ring.length &&
+      ring.every(([x, y], index) => {
+        const [roadX, roadY] = road.ring[index];
+        return Math.hypot(roadX - x, roadY - y) < 0.001;
+      })
+    );
+  });
+}
+
+function axis(feature: PlanFeature) {
+  let angle = 0,
+    longest = 0;
+  feature.ring.slice(1).forEach((b, i) => {
+    const a = feature.ring[i],
+      distance = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (distance > longest) {
+      longest = distance;
+      angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+  });
+  const u: Point = [Math.cos(angle), Math.sin(angle)],
+    v: Point = [-u[1], u[0]];
+  const along = feature.ring.map((p) => p[0] * u[0] + p[1] * u[1]);
+  const across = feature.ring.map((p) => p[0] * v[0] + p[1] * v[1]);
+  const min = Math.min(...along),
+    max = Math.max(...along);
+  const cross = (Math.min(...across) + Math.max(...across)) / 2;
+  const point = (distance: number): Point => [
+    u[0] * distance + v[0] * cross,
+    u[1] * distance + v[1] * cross,
+  ];
+  return { min, max, point, width: Math.max(...across) - Math.min(...across) };
+}
+
+/** Decorative geometry only: no parcel, road, boundary or saleable area is modified. */
+export function createPlanArtwork(
+  features: PlanFeature[],
+  project: ProjectPoint,
+  metresPerUnit = 0,
+) {
+  const lanes: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
+  const planting = createTreeArtwork();
+  const labels: {
+    id: string;
+    text: string;
+    kind: string;
+    position: Point;
+    rotation: number;
+    ends: [Point, Point];
+  }[] = [];
+  const treeCenters: { point: Point; radius: number; featureKey: string }[] = [];
+  for (const feature of features) {
+    if (feature.kind === 'boundary') continue;
+    const a = axis(feature),
+      span = a.max - a.min;
+    if (!span || !a.width) continue;
+    const start = a.point(a.min + span * 0.08),
+      end = a.point(a.max - span * 0.08);
+    // Use only in-polygon line segments, even for concave road shapes.
+    if (feature.kind === 'road') {
+      let segment: Point[] = [];
+      const flush = () => {
+        if (segment.length > 1)
+          lanes.features.push({
+            type: 'Feature',
+            properties: { key: feature.key },
+            geometry: { type: 'LineString', coordinates: segment.map(project) },
+          });
+        segment = [];
+      };
+      for (let i = 0; i <= 64; i++) {
+        const p: Point = [
+          start[0] + ((end[0] - start[0]) * i) / 64,
+          start[1] + ((end[1] - start[1]) * i) / 64,
+        ];
+        if (insideRing(p, feature.ring)) segment.push(p);
+        else flush();
+      }
+      flush();
+    }
+    const center = polygonCentroid(feature.ring);
+    if (insideRing(center, feature.ring)) {
+      const first = project(start),
+        last = project(end);
+      let rotation =
+        (Math.atan2(
+          -(last[1] - first[1]),
+          (last[0] - first[0]) * Math.cos(centerLatitude(first, last)),
+        ) *
+          180) /
+        Math.PI;
+      if (rotation > 90) rotation -= 180;
+      if (rotation < -90) rotation += 180;
+      labels.push({
+        id: feature.key,
+        text: feature.label,
+        kind: feature.kind,
+        position: project(center),
+        rotation,
+        ends: [first, last],
+      });
+    }
+    if (feature.kind !== 'amenity') continue;
+    const xs = feature.ring.map((p) => p[0]),
+      ys = feature.ring.map((p) => p[1]);
+    const minX = Math.min(...xs),
+      maxX = Math.max(...xs),
+      minY = Math.min(...ys),
+      maxY = Math.max(...ys);
+    const radius = Math.min(maxX - minX, maxY - minY) * 0.14;
+    if (radius <= 0) continue;
+    // Small fixed upper bound; this never creates hundreds of DOM tree elements.
+    for (let row = 0; row < 12 && treeCenters.length < 64; row++) {
+      for (let column = 0; column < 12 && treeCenters.length < 64; column++) {
+        // Stable variation avoids a repeated dot pattern or changes on rerender.
+        const variant = (row * 7 + column * 11 + feature.key.length) % 5;
+        const treeRadius = radius * (0.78 + variant * 0.065);
+        const p: Point = [
+          minX + radius * (1.8 + column * 3.2 + Math.sin(row * 3 + column) * 0.25),
+          minY + radius * (1.8 + row * 3.2 + Math.cos(column * 2 + row) * 0.25),
+        ];
+        if (p[0] > maxX || p[1] > maxY || !insideRing(p, feature.ring)) continue;
+        if (
+          feature.ring
+            .slice(1)
+            .some((b, i) => edgeDistance(p, feature.ring[i], b) < treeRadius * 1.7)
+        )
+          continue;
+        treeCenters.push({ point: p, radius: treeRadius, featureKey: feature.key });
+        addTree(planting, p, treeRadius, variant, project, metresPerUnit);
+      }
+    }
+  }
+  if (matchesSahyadriRoads(features)) {
+    sahyadriPlanting.trees.forEach(([x, y, radius], index) => {
+      addTree(planting, [x, y], radius, index, project, metresPerUnit);
+    });
+  }
+  return {
+    lanes,
+    ...planting,
+    labels,
+    treeCenters,
+    gardens: createAmenityGardens(features, project),
+  };
+}
+function centerLatitude(a: Point, b: Point) {
+  return (((a[1] + b[1]) / 2) * Math.PI) / 180;
+}

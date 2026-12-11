@@ -1,0 +1,102 @@
+.menu {
+  display: grid;
+  gap: 12px;
+}
+.gallery {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 116px;
+  width: 100%;
+  border-radius: 17px;
+  padding: 22px !important;
+  overflow: hidden;
+  text-align: left;
+  background: linear-gradient(115deg, #464647, #29292a) !important;
+  border: 1px solid #cccbc730 !important;
+}
+.gallery > svg:first-child {
+  color: var(--viewer-accent);
+}
+.gallery > svg:last-child {
+  margin-left: auto;
+  color: var(--viewer-accent);
+}
+.gallery strong {
+  font-size: 17px;
+  font-weight: 550;
+  display: block;
+}
+.gallery small {
+  display: block;
+  color: #c5c4c0;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.rows > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 3px;
+  text-align: left;
+  border-bottom: 1px solid #cfceca1e;
+}
+.rows strong {
+  font-size: 14px;
+  font-weight: 550;
+  display: block;
+}
+.rows small {
+  font-size: 11px;
+  color: #b9b8b4;
+  display: block;
+  margin-top: 4px;
+}
+.rows > button > svg:first-child {
+  color: #cccbc7;
+  flex-shrink: 0;
+}
+.rows > button > svg:last-child {
+  color: #bdbcb8;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 2px 0;
+  font-size: 11px;
+  color: #d5d4d0;
+}
+.location > span {
+  flex: 1;
+}
+.location a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--viewer-accent) !important;
+  min-height: 44px;
+}
+.location small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  color: #a9a8a4;
+  font-size: 10px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 12px !important;
+  color: var(--viewer-accent) !important;
+  margin-bottom: 10px;
+}

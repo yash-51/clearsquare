@@ -1,0 +1,18 @@
+# Upload source required for the app, not local credentials or test artifacts.
+.git/
+.vercel/
+.env*
+node_modules/
+.next/
+out/
+tmp/
+docs/
+tests/
+scripts/
+/supabase/
+src/fixtures/source-plans/
+*.tsbuildinfo
+.DS_Store
+AGENTS.md
+.agents/
+.codex/

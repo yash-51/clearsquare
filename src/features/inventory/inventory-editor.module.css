@@ -1,0 +1,451 @@
+.manager {
+  min-width: 0;
+  padding-bottom: 28px;
+}
+.totals {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0 14px;
+  margin-top: 16px;
+}
+.manager .totals button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid #d8dfdf;
+  border-radius: 24px;
+  background: #fff;
+  color: #4e5b63;
+  font-size: 12px;
+  cursor: pointer;
+}
+.manager .totals button[aria-pressed='true'] {
+  background: #292e35;
+  border-color: #292e35;
+  color: #fff7e6;
+}
+.totals strong {
+  font-variant-numeric: tabular-nums;
+}
+.totals i,
+.statusSelect i {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0002;
+}
+.plotPanel {
+  container-type: inline-size;
+  border: 1px solid #dce2e2;
+  border-radius: 16px;
+  background: #fff;
+}
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 190px);
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  border-bottom: 1px solid #e8eaea;
+  box-shadow: 0 3px 10px #202b3405;
+}
+.toolbar label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #536068;
+  font-weight: 600;
+  min-width: 0;
+}
+.manager .toolbar input,
+.manager .toolbar select,
+.manager .bulkSelect select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cdd5d9;
+  border-radius: 10px;
+  color: #28333f;
+  background: #fff;
+  font-size: 14px;
+}
+.listHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px 0;
+}
+.listHeading small {
+  color: #697681;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.manager .checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #a47c2f;
+  flex-shrink: 0;
+}
+.checkbox span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.hint {
+  padding: 0 16px 12px;
+  font-size: 12px;
+  color: #65737d;
+  line-height: 1.5;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  padding: 12px 16px 8px;
+  border-top: 1px solid #e8ecee;
+}
+.row[data-selected='true'] {
+  background: #f2f5fa;
+}
+.row[data-dirty='true'] {
+  background: #fffaed;
+}
+.row[data-conflict='true'] {
+  background: #fff0eb;
+}
+.rowMain {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 8px;
+}
+.plotIdentity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.plotIdentity strong {
+  color: #27353d;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.plotIdentity small {
+  color: #75818a;
+  font-size: 11px;
+}
+.statusSelect {
+  position: relative;
+  min-width: 0;
+}
+.statusSelect i {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 12px;
+  pointer-events: none;
+}
+.manager .statusSelect select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 22px 9px 29px;
+  border: 1px solid #ccd4d8;
+  border-radius: 10px;
+  background: #fff;
+  color: #28333f;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rowMeta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-left: 40px;
+  font-size: 11px;
+  color: #68757d;
+}
+.rowMeta details {
+  flex: 1;
+  min-width: 0;
+}
+.rowMeta summary {
+  cursor: pointer;
+  min-height: 36px;
+  padding-block: 10px;
+}
+.rowMeta p {
+  padding-block: 8px;
+  line-height: 1.5;
+}
+.rowMeta ol {
+  padding-left: 16px;
+  margin: 0 0 10px;
+}
+.rowMeta li {
+  margin-block: 10px;
+}
+.rowMeta small {
+  display: block;
+  margin-top: 4px;
+}
+.draftNote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 55%;
+  color: #866220;
+}
+.manager .draftNote button,
+.manager .textButton,
+.manager .reload {
+  padding: 6px 8px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  color: #43566b;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.row[data-conflict='true'] .draftNote {
+  color: #a04132;
+}
+.footerHint {
+  color: #748089;
+  font-size: 11px;
+  margin-top: 14px;
+  line-height: 1.5;
+}
+.manager .reload {
+  margin-top: 6px;
+  padding-left: 0;
+}
+.empty {
+  padding: 24px 16px;
+  color: #6f7c86;
+  font-size: 13px;
+}
+.saveBar {
+  position: sticky;
+  z-index: 5;
+  bottom: 12px;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-top: 16px;
+  border: 1px solid #d3d9df;
+  border-radius: 16px;
+  background: #fffefb;
+  box-shadow: 0 5px 30px #1b24352b;
+}
+.bulkRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bulkRow > span {
+  flex: 1;
+  font-size: 13px;
+}
+.bulkRow small {
+  display: block;
+  margin-top: 4px;
+  color: #7c6a48;
+  font-size: 11px;
+}
+.bulkSelect {
+  min-width: 150px;
+}
+.manager .bulkRow > button {
+  min-height: 44px;
+}
+.saveActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.manager .saveActions > button:last-child {
+  min-height: 44px;
+  padding: 11px 20px;
+  background: #edce88;
+  border: 1px solid #ddbc71;
+  color: #2b3035;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.manager button:disabled,
+.manager select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.manager :is(button, select, input, summary):focus-visible {
+  outline: 3px solid #a98237;
+  outline-offset: 3px;
+}
+.review summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6f5730;
+  padding-block: 5px;
+}
+.review ul {
+  list-style: none;
+  max-height: 170px;
+  overflow: auto;
+  padding: 8px 0;
+  margin: 0;
+}
+.review li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 12px;
+  color: #4f5f6b;
+}
+.review li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: #31624b;
+  background: #ecf5ed;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.feedback[data-error='true'] {
+  color: #903f30;
+  background: #fff0e9;
+}
+.feedback p {
+  flex: 1;
+  margin: 0;
+}
+.feedback .textButton {
+  padding: 0;
+  min-width: 30px;
+  min-height: 30px;
+  text-decoration: none;
+  font-size: 20px;
+}
+.conflictHelp {
+  font-size: 12px;
+  color: #923d30;
+  line-height: 1.5;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 850px) {
+  .manager .toolbar input,
+  .manager .toolbar select,
+  .manager .statusSelect select,
+  .manager .bulkSelect select {
+    font-size: 16px;
+  }
+  .manager[data-save-bar='true'] {
+    padding-bottom: 260px;
+  }
+  .saveBar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-height: 65dvh;
+    overflow: auto;
+    border-radius: 18px 18px 0 0;
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    margin: 0;
+  }
+  .bulkRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+  .bulkSelect {
+    min-width: 0;
+    grid-row: 2;
+  }
+  .bulkRow > button:first-of-type {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .bulkRow > button:last-of-type {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    padding-right: 0;
+  }
+  .saveActions {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .manager .saveActions > button:last-child {
+    flex: 1;
+    max-width: 240px;
+  }
+}
+.manager.barPortal {
+  padding: 0;
+}
+@container (max-width:420px) {
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr) 135px;
+    gap: 8px;
+    padding: 12px;
+  }
+  .row {
+    padding: 10px 12px 5px;
+  }
+  .rowMain {
+    grid-template-columns: 28px minmax(0, 1fr) 130px;
+    gap: 6px;
+  }
+  .rowMeta {
+    padding-left: 34px;
+  }
+  .plotIdentity strong {
+    font-size: 13px;
+  }
+}

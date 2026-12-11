@@ -1,0 +1,182 @@
+.form {
+  display: grid;
+  gap: 17px;
+  color: #efeeea;
+}
+.form p {
+  margin: 0;
+  color: #cbc8c2;
+  line-height: 1.6;
+}
+.form label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.form input {
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+  background: #ffffff09;
+  color: #faf9f6;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+}
+.form input:focus-visible {
+  outline: 2px solid #e9c67a;
+  outline-offset: 2px;
+}
+.form small,
+.success small {
+  font-size: 12px;
+  font-weight: 400;
+  color: #bdbab3;
+  line-height: 1.5;
+}
+.form .primary,
+.success .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #f2d494;
+  color: #282420;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.form .primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.error {
+  color: #ffb0a5 !important;
+}
+.success {
+  display: grid;
+  gap: 16px;
+  color: #f2d494;
+}
+.success p {
+  color: #e9e7e2;
+}
+.prompt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 160px;
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: calc(100% - 40px);
+  padding: 8px;
+  border: 1px solid #e9c67a66;
+  border-radius: 15px;
+  background: #222326f5;
+  box-shadow: 0 6px 24px #0006;
+  color: #f6e8c8;
+}
+.prompt button {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.plotSelection {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #ffffff2b;
+  border-radius: 12px;
+  background: #ffffff06;
+}
+.plotSelection > svg {
+  flex-shrink: 0;
+  color: #f2d494;
+  margin-top: 2px;
+}
+.plotSelection > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+.plotSelection strong {
+  font-size: 15px;
+}
+.plotSelection button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 7px 0;
+  min-height: 36px;
+  color: #f2d494;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.plotSelection button:last-child:not(:first-of-type) {
+  color: #bdbab3;
+  padding-top: 0;
+  min-height: 28px;
+}
+.plotSelection button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mapChoice {
+  position: absolute;
+  top: 165px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 10px 8px 16px;
+  border: 1px solid #e9c67a88;
+  border-radius: 13px;
+  background: #242427f5;
+  box-shadow: 0 6px 24px #0006;
+  color: #f5e3bb;
+  font-size: 13px;
+}
+.mapChoice button {
+  border: 1px solid #ffffff30;
+  border-radius: 8px;
+  padding: 10px;
+  background: #ffffff08;
+  color: #f6f5f1;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.mapChoice:focus-visible {
+  outline: 2px solid #f2d494;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .mapChoice {
+    top: 210px;
+    font-size: 12px;
+    gap: 14px;
+  }
+}
