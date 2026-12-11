@@ -173,6 +173,7 @@ type Table<Row, Insert = never, Update = never> = {
 export type Database = {
   public: {
     Tables: {
+      deleted_project_files: Table<{ object_path: string; queued_at: string }>;
       project_publications: Table<import('@/features/publishing/model').Publication>;
       project_publication_state: Table<import('@/features/publishing/model').PublicationState>;
       project_enquiry_settings: Table<{
@@ -226,6 +227,10 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      delete_project: {
+        Args: { target_project: string; confirmed_name: string };
+        Returns: string;
+      };
       record_buyer_analytics: {
         Args: {
           public_key: string;

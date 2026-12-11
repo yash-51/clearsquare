@@ -407,6 +407,22 @@
   margin: 12px auto 22px;
   font-size: 13px;
 }
+.root .deleteProjectButton {
+  padding: 0.65rem 1rem;
+  border: 1px solid #a52824;
+  border-radius: 8px;
+  background: #a52824;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.root .deleteProjectButton:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .inlineAction {
   display: flex;
   flex-wrap: wrap;

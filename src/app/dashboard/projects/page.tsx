@@ -17,9 +17,10 @@ import styles from '@/features/dashboard/workspace.module.css';
 export default async function ProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; deleted?: string }>;
 }) {
-  const page = dashboardPage((await searchParams).page);
+  const params = await searchParams;
+  const page = dashboardPage(params.page);
   const [context, rows] = await Promise.all([
     requireWorkspace(),
     getProjects((page - 1) * dashboardPageSize, dashboardPageSize),
@@ -38,6 +39,11 @@ export default async function ProjectsPage({
             : 'Your account is ready. A workspace invitation connects you with your team.'}
         </p>
       </div>
+      {context.isPlatformAdmin && params.deleted === '1' && (
+        <p className={styles.notice} role="status">
+          Project deleted.
+        </p>
+      )}
       <MapHealthAlert affected={mapHealth?.affected ?? 0} />
       {(context.isPlatformAdmin ||
         context.organisations.some((org) => canManageOrganisation(context, org.id))) && (

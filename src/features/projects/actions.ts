@@ -8,6 +8,36 @@ import { canManageOrganisation } from '@/features/auth/access';
 import type { FormState } from '@/features/auth/validation';
 import { parseProjectForm } from './validation';
 
+export async function deleteProject(
+  projectId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { supabase, isPlatformAdmin } = await requireAccess();
+  if (!isPlatformAdmin)
+    return { status: 'error', message: 'Only platform admins can delete projects.' };
+  const confirmation = z.string().min(2).max(160).safeParse(form.get('confirmed_name'));
+  if (!z.uuid().safeParse(projectId).success || !confirmation.success)
+    return { status: 'error', message: 'Enter the exact project name to confirm deletion.' };
+
+  const { data: publicId, error } = await supabase.rpc('delete_project', {
+    target_project: projectId,
+    confirmed_name: confirmation.data,
+  });
+  if (error || !publicId)
+    return {
+      status: 'error',
+      message: error?.code === '22023'
+        ? 'The name did not match or the project no longer exists. Check the name or reload the page.'
+        : 'The project could not be deleted. Please try again.',
+    };
+
+  revalidatePath('/dashboard/projects');
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  revalidatePath(`/p/${publicId}`);
+  redirect('/dashboard/projects?deleted=1');
+}
+
 export async function saveProject(_previous: FormState, form: FormData): Promise<FormState> {
   const context = await requireAccess();
   const content = parseProjectForm(form);

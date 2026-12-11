@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ProjectNav } from '@/features/projects/project-nav';
 import { readProject } from '@/features/projects/read-project';
+import { DeleteProjectForm } from '@/features/projects/delete-project-form';
 import { BuyerQr } from '@/features/publishing/buyer-qr';
 import styles from '@/features/dashboard/workspace.module.css';
 import { crystalCityProjectId } from '@/features/viewer/phase-two-placement';
@@ -135,6 +136,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           }).format(new Date(project.created_at))}
         </p>
       </section>
+      {isPlatformAdmin && <DeleteProjectForm id={project.id} name={project.name} />}
     </>
   );
 }
