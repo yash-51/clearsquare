@@ -12,6 +12,8 @@ export function PlanArtworkLayer({
   visibleLabels,
   opacity = 1,
   landscaping = true,
+  amenityLandscaping = landscaping,
+  automaticTrees = true,
   perspective = false,
   onAmenities,
   amenityHeaders = {},
@@ -21,6 +23,8 @@ export function PlanArtworkLayer({
   visibleLabels?: string[];
   opacity?: number;
   landscaping?: boolean;
+  amenityLandscaping?: boolean;
+  automaticTrees?: boolean;
   perspective?: boolean;
   onAmenities?: () => void;
   amenityHeaders?: Record<string, Point>;
@@ -33,13 +37,18 @@ export function PlanArtworkLayer({
           type="line"
           paint={{
             'line-color': planPalette.roadMarking,
-            'line-width': 1,
+            'line-width': ['case', ['==', ['get', 'paired'], true], 1.5, 1],
             'line-dasharray': [4, 7],
-            'line-opacity': opacity * 0.48,
+            'line-opacity': [
+              'case',
+              ['==', ['get', 'paired'], true],
+              opacity * 0.8,
+              opacity * 0.48,
+            ],
           }}
         />
       </Source>
-      {landscaping && (
+      {amenityLandscaping && (
         <>
           <Source id={`${prefix}-gardens`} type="geojson" data={artwork.gardens}>
             <Layer
@@ -55,6 +64,14 @@ export function PlanArtworkLayer({
             opacity={opacity}
           />
         </>
+      )}
+      {landscaping && automaticTrees && (
+        <MapTrees
+          id={`${prefix}-roadside-trees`}
+          artwork={artwork.vergePlanting}
+          perspective={perspective}
+          opacity={opacity}
+        />
       )}
       {artwork.labels
         .filter((label) => !visibleLabels || visibleLabels.includes(label.id))
@@ -83,7 +100,11 @@ export function PlanArtworkLayer({
               </button>
             ) : (
               <span
-                className={label.kind === 'road' ? styles.road : styles.amenity}
+                className={
+                  label.kind === 'road'
+                    ? label.larger ? `${styles.road} ${styles.largerRoad}` : styles.road
+                    : styles.amenity
+                }
                 title={label.text}
               >
                 {label.kind === 'road' ? label.text : 'Amenities'}

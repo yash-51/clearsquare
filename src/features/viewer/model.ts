@@ -11,6 +11,7 @@ import type {
 import { priceText } from '@/features/inventory/pricing-model';
 import type { Point } from '@/lib/geometry';
 import type { PreparedLayout } from '@/features/layouts/validation';
+import type { LayoutDecoration } from './layout-decoration';
 
 export type AreaUnit = Project['area_unit'];
 export type ViewerPlot = {
@@ -33,6 +34,7 @@ export type ViewerAsset = Pick<
   'id' | 'kind' | 'caption' | 'original_name' | 'mime_type'
 >;
 export type ViewerData = {
+  layoutDecoration?: LayoutDecoration;
   publication?: { publicId: string; editionId: string };
   sampleInventory?: boolean;
   inventoryCheckedAt?: string;

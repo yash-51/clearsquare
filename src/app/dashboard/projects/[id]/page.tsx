@@ -61,9 +61,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           {placementRevision?.data && (
             <Link
               className={styles.secondaryButton}
-              href={`/dashboard/projects/${id}/layout/${placementRevision.data.id}/alignment`}
+              href={`/preview/projects/${id}/${placementRevision.data.id}?editLayout=1`}
             >
-              Adjust layout on map
+              Adjust layout on buyer map
             </Link>
           )}
           {isPlatformAdmin &&

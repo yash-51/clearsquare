@@ -63,6 +63,7 @@ export async function saveVisualPlacement(
           : 'Placement could not be saved. Check the source file and placement migration 009.',
     };
   revalidatePath(`/dashboard/projects/${context.project.id}/layout/${ids.data.revision}/alignment`);
+  revalidatePath(`/preview/projects/${context.project.id}/${ids.data.revision}`);
   return {
     status: 'success',
     message:

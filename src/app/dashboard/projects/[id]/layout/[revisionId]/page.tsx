@@ -47,6 +47,14 @@ export default async function RevisionPage({
         <p>{revision.local_features.title}</p>
       </div>
       <ProjectNav id={id} active="layout" showAnalytics={context.canManage} />
+      {context.isPlatformAdmin &&
+        (revision.status === 'ready_for_review' || revision.status === 'reviewed') &&
+        !revision.validation_report.errors.length && (
+          <Link className={styles.secondaryButton}
+            href={`/preview/projects/${id}/${revisionId}?editLayout=1`}>
+            Adjust layout on buyer map
+          </Link>
+        )}
       {(revision.status === 'ready_for_review' || revision.status === 'reviewed') &&
         !revision.validation_report.errors.length && (
           <Link className={styles.secondaryButton} href={`/preview/projects/${id}/${revisionId}`}>

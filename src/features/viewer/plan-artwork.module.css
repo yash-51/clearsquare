@@ -21,6 +21,9 @@
   padding: 7px 9px;
   letter-spacing: 0.01em;
 }
+.road.largerRoad {
+  font-size: 12px;
+}
 button.amenity {
   min-height: 44px;
   cursor: pointer;
@@ -34,5 +37,8 @@ button.amenity:focus-visible {
     font-size: 10px;
     padding: 3px 5px;
     letter-spacing: 0.06em;
+  }
+  .road.largerRoad {
+    font-size: 11px;
   }
 }

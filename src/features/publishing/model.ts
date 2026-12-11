@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { layoutSchema } from '@/features/layouts/validation';
 import { plotDimensionsSchema } from '@/features/layouts/dimensions';
 import { placementTransformSchema } from '@/features/alignment/visual-model';
+import { layoutDecorationSchema } from '@/features/viewer/layout-decoration';
 const phone = z.string().max(30);
 export const publicSnapshotSchema = z.object({
   publicId: z.uuid(),
@@ -10,6 +11,7 @@ export const publicSnapshotSchema = z.object({
   showPrices: z.boolean(),
   placement: placementTransformSchema.nullable(),
   data: z.object({
+    layoutDecoration: layoutDecorationSchema.optional(),
     project: z.object({
       id: z.uuid(),
       name: z.string(),

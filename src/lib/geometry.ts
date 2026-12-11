@@ -1,5 +1,18 @@
 export type Point = [number, number];
 
+/** Planar polygon area in the squared units of the input coordinates. */
+export function polygonArea(ring: Point[]): number {
+  if (ring.length < 3) return 0;
+  const [x, y] = ring[0];
+  let twiceArea = 0;
+  for (let i = 1; i < ring.length - 1; i++) {
+    const a = ring[i];
+    const b = ring[i + 1];
+    twiceArea += (a[0] - x) * (b[1] - y) - (a[1] - y) * (b[0] - x);
+  }
+  return Math.abs(twiceArea) / 2;
+}
+
 /** Area centroid is unchanged when extra nodes subdivide an existing edge. */
 export function polygonCentroid(ring: Point[]): Point {
   const points =

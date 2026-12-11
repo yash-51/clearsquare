@@ -31,6 +31,11 @@ import type { SatellitePreview } from '@/features/maps/preview-model';
 import type { SatelliteTile } from '@/features/maps/tile-transport';
 import { MIN_PREVIEW_ZOOM } from '@/features/maps/preview-model';
 import type { Point } from '@/lib/geometry';
+import { placedAssetArtwork } from '../placed-asset-artwork';
+import { PlacedAssetsLayer } from './placed-assets-layer';
+import type { LayoutDecoration } from '../layout-decoration';
+import { layoutAssetCatalog } from '../layout-decoration';
+import studioStyles from './buyer-layout-studio.module.css';
 
 maplibre.setWorkerUrl(
   new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString(),
@@ -48,6 +53,19 @@ const mapStyle: StyleSpecification = {
 };
 export type ViewerMapProps = {
   data: ViewerData;
+  decoration?: LayoutDecoration;
+  onPlacementPin?: (point: Point) => void;
+  assetSelection?: {
+    selectedId: string;
+    onSelect: (id: string) => void;
+    onMove?: (id: string, point: Point) => void;
+  };
+  placementEdit?: {
+    transform: PlacementTransform;
+    opacity?: number;
+    showNaturalImagery?: boolean;
+    onMove?: (transform: PlacementTransform) => void;
+  };
   phaseTwoAdjustment: ReturnType<typeof usePhaseTwoAdjustment>;
   bottomInset: number;
   showStatus?: boolean;
@@ -76,6 +94,10 @@ export type ViewerMapProps = {
 };
 export default function ViewerMap({
   data,
+  decoration = data.layoutDecoration,
+  assetSelection,
+  onPlacementPin,
+  placementEdit,
   phaseTwoAdjustment: adjustment,
   bottomInset,
   showStatus = false,
@@ -99,6 +121,15 @@ export default function ViewerMap({
   // Geometry stays fixed across inventory refreshes, preserving camera and map session.
   const geometry = useRef(data).current;
   const scene = useMemo(() => createPlanScene(geometry, placement), [geometry, placement]);
+  const editingPlacement = Boolean(placementEdit?.onMove);
+  const placementOpacity = placementEdit?.opacity ?? 1;
+  const fittedEditorSite = useRef(false);
+  const placedArtwork = useMemo(
+    () => decoration?.placed.length
+      ? placedAssetArtwork(decoration.placed, scene.toDisplay, scene.metresPerUnit, geometry.coordinates.yAxis)
+      : null,
+    [decoration, scene, geometry.coordinates.yAxis],
+  );
   const baseContext = placement ? getSiteContext(geometry) : null;
   const savedContext = useMemo(
     () =>
@@ -203,10 +234,12 @@ export default function ViewerMap({
       camera.zoom !== null &&
       camera.zoom < projectZoom - 2,
     );
-  const focusedStyle = useMemo(
-    () => (satellite ? withSatelliteFocus(satellite.style, projectZoom) : mapStyle),
-    [satellite?.style, projectZoom],
-  );
+  const satelliteStyle = satellite?.style;
+  const showNaturalImagery = placementEdit?.showNaturalImagery;
+  const focusedStyle = useMemo(() => {
+    if (!satelliteStyle) return mapStyle;
+    return showNaturalImagery ? satelliteStyle : withSatelliteFocus(satelliteStyle, projectZoom);
+  }, [satelliteStyle, projectZoom, showNaturalImagery]);
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 760px)'),
       motion = window.matchMedia('(prefers-reduced-motion: reduce)'),
@@ -363,9 +396,14 @@ export default function ViewerMap({
     );
   };
   useEffect(() => {
-    if (!ready || fallback || adjustingPhaseTwo) return;
+    if (!ready || fallback || adjustingPhaseTwo || editingPlacement) return;
     fit();
-  }, [ready, fallback, compact, short, reduced, scene, bottomInset, viewBounds, adjustingPhaseTwo]);
+  }, [ready, fallback, compact, short, reduced, scene, bottomInset, viewBounds, adjustingPhaseTwo, editingPlacement]);
+  useEffect(() => {
+    if (!ready || fallback || !placement || !editingPlacement || fittedEditorSite.current) return;
+    fittedEditorSite.current = true;
+    fit();
+  }, [ready, fallback, Boolean(placement), editingPlacement]);
   useEffect(() => {
     if (!ready || fallback || !selected || !showingCard) return;
     const label = scene.labels.find((p) => p.id === selected);
@@ -397,6 +435,8 @@ export default function ViewerMap({
         {fallback ? (
           <PlanFallback
             data={data}
+            decoration={decoration}
+            assetSelection={assetSelection}
             scene={scene}
             selected={selected}
             saved={saved}
@@ -457,10 +497,16 @@ export default function ViewerMap({
               if (event.originalEvent) onExplore?.();
             }}
             onClick={(event) => {
+              if (onPlacementPin) {
+                if (placement && satellite?.visible && !satellite.expired)
+                  onPlacementPin([event.lngLat.lng, event.lngLat.lat]);
+                return;
+              }
               const id = event.features?.[0]?.properties?.id;
               if (typeof id === 'string' && data.plots.some((p) => p.id === id)) onSelect(id);
             }}
             interactiveLayerIds={['parcels-fill']}
+            cursor={onPlacementPin && satellite?.visible ? 'crosshair' : undefined}
             onError={(event) => {
               if (event.error?.name === 'AbortError') return;
               if (satellite) {
@@ -480,7 +526,8 @@ export default function ViewerMap({
             style={{ width: '100%', height: '100%' }}
           >
             <Source id="plan-roads" type="geojson" data={scene.roads}>
-              <Layer id="plan-roads-fill" type="fill" paint={{ 'fill-color': palette.road }} />
+              <Layer id="plan-roads-fill" type="fill"
+                paint={{ 'fill-color': palette.road, 'fill-opacity': placementOpacity }} />
               <Layer
                 id="plan-roads-casing"
                 type="line"
@@ -496,7 +543,7 @@ export default function ViewerMap({
               <Layer
                 id="plan-amenities-fill"
                 type="fill"
-                paint={{ 'fill-color': palette.amenity }}
+                paint={{ 'fill-color': palette.amenity, 'fill-opacity': placementOpacity }}
               />
               <Layer
                 id="plan-amenities-line"
@@ -520,10 +567,10 @@ export default function ViewerMap({
                           ['==', ['get', 'id'], selected ?? ''],
                           ['in', ['get', 'id'], ['literal', matches]],
                         ],
-                        1,
-                        0.22,
+                        placementOpacity,
+                        0.22 * placementOpacity,
                       ]
-                    : 1,
+                    : placementOpacity,
                 }}
               />
               <Layer
@@ -555,6 +602,43 @@ export default function ViewerMap({
               landscaping={landscaping}
               perspective={perspective}
             />
+            {landscaping && placedArtwork && (
+              <PlacedAssetsLayer artwork={placedArtwork} perspective={perspective} />
+            )}
+            {assetSelection && decoration?.placed.map((asset, i) => {
+              let point: Point;
+              try { point = scene.toDisplay([asset.x, asset.y]); }
+              catch { return null; }
+              return (
+                <Marker key={asset.id} longitude={point[0]} latitude={point[1]} anchor="bottom"
+                  draggable={Boolean(assetSelection.onMove)}
+                  onDragStart={() => assetSelection.onSelect(asset.id)}
+                  onDrag={({ lngLat }) =>
+                    assetSelection.onMove?.(asset.id, scene.fromDisplay([lngLat.lng, lngLat.lat]))
+                  }
+                  onDragEnd={({ lngLat }) =>
+                    assetSelection.onMove?.(asset.id, scene.fromDisplay([lngLat.lng, lngLat.lat]))
+                  }
+                >
+                  <button type="button" className={studioStyles.assetMarker}
+                    aria-pressed={assetSelection.selectedId === asset.id}
+                    aria-label={`Select ${layoutAssetCatalog[asset.kind].toLowerCase()} ${i + 1}`}
+                    onClick={(event) => { event.stopPropagation(); assetSelection.onSelect(asset.id); }}>
+                    {i + 1}
+                  </button>
+                </Marker>
+              );
+            })}
+            {placement && editingPlacement && placementEdit?.onMove && !onPlacementPin && (
+              <Marker longitude={placement.longitude} latitude={placement.latitude}
+                draggable onDrag={(event) => placementEdit.onMove?.({
+                  ...placementEdit.transform, longitude: event.lngLat.lng, latitude: event.lngLat.lat,
+                })}>
+                <span className={adjustmentStyles.handle} role="img" aria-label="Drag to move layout">
+                  <Move size={16} aria-hidden="true" /> Move layout
+                </span>
+              </Marker>
+            )}
             {context && (!nearbyVisible || adjustingPhaseTwo) && (
               <SiteContextLayer
                 context={context}
@@ -589,7 +673,9 @@ export default function ViewerMap({
             <PlanArtworkLayer
               prefix="buyer-art"
               artwork={scene.artwork}
-              landscaping={landscaping && !scene.amenityAssets.assets.length}
+              landscaping={landscaping}
+              automaticTrees={decoration?.automaticTrees}
+              amenityLandscaping={landscaping && !scene.amenityAssets.assets.length}
               perspective={perspective}
               visibleLabels={featureLabels}
               onAmenities={onAmenities}
@@ -620,9 +706,11 @@ export default function ViewerMap({
                     aria-label={`Plot ${p.label}`}
                     aria-pressed={selected === p.id}
                     onClick={(e) => {
+                      if (onPlacementPin) return;
                       e.stopPropagation();
                       onSelect(p.id);
                     }}
+                    style={onPlacementPin ? { pointerEvents: 'none' } : undefined}
                   >
                     {saved.includes(p.id) && (
                       <Bookmark size={9} fill="currentColor" aria-hidden="true" />

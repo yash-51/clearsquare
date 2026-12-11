@@ -2,10 +2,15 @@ import type { FeatureCollection, Polygon } from 'geojson';
 import { polygonCentroid, type Point } from '@/lib/geometry';
 import { inventoryColors } from '@/features/inventory/model';
 import type { ViewerData } from './model';
-import { createLayoutProjection, type PlacementTransform } from '@/features/alignment/visual-model';
+import {
+  createLayoutProjection,
+  createLayoutUnprojection,
+  type PlacementTransform,
+} from '@/features/alignment/visual-model';
 import { createPlanArtwork } from './plan-artwork';
-import { createSitePresentation } from './site-presentation';
+import { createSitePresentation, matchesCrystalCity } from './site-presentation';
 import { createAmenityAssets } from './amenity-assets';
+import { shreeGaneshArtworkGuide } from './shree-ganesh-artwork';
 
 /** A bounded local display scene at an arbitrary origin, NOT geographic placement. */
 export function createPlanScene(data: ViewerData, placement?: PlacementTransform) {
@@ -33,25 +38,31 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
       (Math.atan(Math.sinh(north / 6378137)) * 180) / Math.PI,
     ];
   };
-  const toDisplay = placement
-    ? createLayoutProjection(
-        {
-          features: data.features,
-          plots: data.plots.map((p) => ({
-            key: p.id,
-            label: p.label,
-            kind: p.kind,
-            ring: p.ring,
-            source_area: p.sourceArea,
-            area_unit: p.sourceUnit,
-            aliases: p.aliases,
-            note: p.note,
-          })),
-          y_axis: data.coordinates.yAxis,
-        },
-        placement,
-      )
-    : localDisplay;
+  const localLayout = {
+    features: data.features,
+    plots: data.plots.map((p) => ({
+      key: p.id,
+      label: p.label,
+      kind: p.kind,
+      ring: p.ring,
+      source_area: p.sourceArea,
+      area_unit: p.sourceUnit,
+      aliases: p.aliases,
+      note: p.note,
+    })),
+    y_axis: data.coordinates.yAxis,
+  };
+  const toDisplay = placement ? createLayoutProjection(localLayout, placement) : localDisplay;
+  const fromDisplay = placement
+    ? createLayoutUnprojection(localLayout, placement)
+    : ([longitude, latitude]: Point): Point => [
+        cx + (longitude * (Math.PI / 180) * 6378137) / scale,
+        cy +
+          ((data.coordinates.yAxis === 'down' ? -1 : 1) *
+            Math.asinh(Math.tan((latitude * Math.PI) / 180)) *
+            6378137) /
+            scale,
+      ];
   const toSvg = ([x, y]: Point): Point => [x, data.coordinates.yAxis === 'up' ? -y : y];
   const collection = (
     objects: {
@@ -95,11 +106,19 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
   ];
   return {
     toDisplay,
+    fromDisplay,
+    metresPerUnit,
     toSvg,
     plots: collection(data.plots),
     roads: featureData('road'),
     amenities: featureData('amenity'),
-    artwork: createPlanArtwork(data.features, toDisplay, metresPerUnit),
+    artwork: createPlanArtwork(
+      data.features,
+      toDisplay,
+      metresPerUnit,
+      matchesCrystalCity(data) ? undefined : data.plots.map(({ ring }) => ring),
+      shreeGaneshArtworkGuide(data),
+    ),
     amenityAssets: createAmenityAssets(data, toDisplay, metresPerUnit),
     site: createSitePresentation(data, toDisplay, metresPerUnit),
     bounds: [sw, ne] as [Point, Point],

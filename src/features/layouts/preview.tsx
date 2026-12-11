@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
-import { polygonCentroid } from '@/lib/geometry';
+import { polygonArea, polygonCentroid } from '@/lib/geometry';
 import type { PlotGeometry } from '@/lib/supabase/database.types';
 import { PlotDimensionsForm } from './dimensions-form';
 import type { PreparedLayout } from './validation';
@@ -33,6 +33,8 @@ export function LayoutPreview({
   const [zoom, setZoom] = useState(1);
   const selectedPlotDetails = useRef<HTMLElement>(null);
   const current = plots.find((p) => p.plot_id === selected);
+  const drawingArea =
+    current && layout.unit !== 'pdf_points' ? polygonArea(current.local_geometry) : null;
   const centers = useMemo(
     () => new Map(plots.map((p) => [p.plot_id, polygonCentroid(p.local_geometry)])),
     [plots],
@@ -128,10 +130,19 @@ export function LayoutPreview({
         <section className={styles.notice} ref={selectedPlotDetails} tabIndex={-1}>
           <strong>Plot {current.label}</strong>
           <p>
-            {current.source_area ?? 'Area not supplied'}{' '}
+            {current.source_area === null
+              ? 'Printed area not supplied'
+              : 'Printed area: ' + current.source_area}{' '}
             {current.source_area !== null ? current.area_unit.replace('_', ' ') : ''} ·{' '}
             {current.kind === 'group' ? 'Combined parcel' : 'Individual parcel'}
           </p>
+          {drawingArea !== null && (
+            <p>
+              Area measured in the drawing:{' '}
+              {drawingArea.toLocaleString(undefined, { maximumFractionDigits: 2 })}{' '}
+              {layout.unit === 'metres' ? 'm²' : 'ft²'}
+            </p>
+          )}
           {canManage ? (
             <PlotDimensionsForm key={current.plot_id} plot={current} />
           ) : (

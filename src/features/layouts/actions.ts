@@ -5,6 +5,32 @@ import { revalidatePath } from 'next/cache';
 import { requireProject } from '@/features/projects/access';
 import type { FormState } from '@/features/auth/validation';
 import { parseLayout } from './validation';
+
+export async function openPreparedLayout(
+  projectId: string,
+  sourceId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  if (!z.uuid().safeParse(sourceId).success)
+    return { status: 'error', message: 'Choose a valid source plan.' };
+  const context = await requireProject(projectId, true);
+  if (!context.isPlatformAdmin)
+    return { status: 'error', message: 'Only a platform operator can open prepared drafts.' };
+  const result = await context.supabase.rpc('open_prepared_layout', {
+    target_project: projectId,
+    source_id: sourceId,
+  });
+  if (result.error || !result.data)
+    return {
+      status: 'error',
+      message: result.error?.code === 'P2001'
+        ? 'Existing plot identities need review before this draft can be imported.'
+        : 'This draft could not be opened. Check the source plan and try again.',
+    };
+  revalidatePath('/dashboard/projects/' + projectId + '/layout');
+  redirect('/dashboard/projects/' + projectId + '/layout/' + result.data);
+}
 export async function importLayout(_previous: FormState, form: FormData): Promise<FormState> {
   const ids = z.object({ project: z.uuid(), source: z.uuid(), key: z.uuid() }).safeParse({
     project: form.get('project_id'),

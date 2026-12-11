@@ -22,8 +22,7 @@ export const visualEvidenceSchema = z.object({
 export type PlacementTransform = z.infer<typeof placementTransformSchema>;
 export type VisualEvidence = z.infer<typeof visualEvidenceSchema>;
 
-/** The longest local axis sets the uniform scale. Source rings and saleable areas stay intact. */
-export function createLayoutProjection(
+function layoutProjectionParameters(
   layout: Pick<PreparedLayout, 'features' | 'plots' | 'y_axis'>,
   input: PlacementTransform,
 ) {
@@ -32,9 +31,18 @@ export function createLayoutProjection(
   const origin = mercator(transform.longitude, transform.latitude);
   const scale = transform.span_metres / longest / Math.cos((transform.latitude * Math.PI) / 180);
   const angle = (transform.rotation * Math.PI) / 180;
+  return { centre, origin, scale, angle, north: layout.y_axis === 'down' ? -1 : 1 };
+}
+
+/** The longest local axis sets the uniform scale. Source rings and saleable areas stay intact. */
+export function createLayoutProjection(
+  layout: Pick<PreparedLayout, 'features' | 'plots' | 'y_axis'>,
+  input: PlacementTransform,
+) {
+  const { centre, origin, scale, angle, north } = layoutProjectionParameters(layout, input);
   return ([px, py]: [number, number]): [number, number] => {
     const x = (px - centre[0]) * scale;
-    const y = (py - centre[1]) * scale * (layout.y_axis === 'down' ? -1 : 1);
+    const y = (py - centre[1]) * scale * north;
     // Positive rotation is clockwise, matching the editor control.
     const result = fromMercator([
       origin[0] + x * Math.cos(angle) + y * Math.sin(angle),
@@ -43,6 +51,22 @@ export function createLayoutProjection(
     if (Math.abs(result[0]) > 180 || Math.abs(result[1]) > 75)
       throw new Error('Move the layout away from the map boundary.');
     return result;
+  };
+}
+
+export function createLayoutUnprojection(
+  layout: Pick<PreparedLayout, 'features' | 'plots' | 'y_axis'>,
+  input: PlacementTransform,
+) {
+  const { centre, origin, scale, angle, north } = layoutProjectionParameters(layout, input);
+  return ([longitude, latitude]: [number, number]): [number, number] => {
+    const [mx, my] = mercator(longitude, latitude);
+    const x = (mx - origin[0]) / scale;
+    const y = (my - origin[1]) / scale;
+    return [
+      centre[0] + x * Math.cos(angle) - y * Math.sin(angle),
+      centre[1] + (x * Math.sin(angle) + y * Math.cos(angle)) * north,
+    ];
   };
 }
 

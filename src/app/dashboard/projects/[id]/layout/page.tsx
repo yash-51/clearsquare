@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { readProject } from '@/features/projects/read-project';
 import { ProjectNav } from '@/features/projects/project-nav';
 import { LayoutImportForm } from '@/features/layouts/forms';
+import { PreparationStatusList } from '@/features/layouts/preparation-status';
 import { UploadForm } from '@/features/files/components';
 import { layoutStatus } from '@/features/layouts/labels';
 import styles from '@/features/dashboard/workspace.module.css';
@@ -15,7 +16,7 @@ export default async function LayoutPage({ params }: { params: Promise<{ id: str
         .eq('project_id', id)
         .order('revision_number', { ascending: false }),
       access.then((context) =>
-        context.isPlatformAdmin
+        context.canManage
           ? supabase
               .from('project_files')
               .select('id,original_name')
@@ -25,11 +26,26 @@ export default async function LayoutPage({ params }: { params: Promise<{ id: str
               .is('archived_at', null)
           : null,
       ),
+      access.then((context) =>
+        context.canManage
+          ? supabase
+              .from('layout_preparation_jobs')
+              .select('source_file_id,status,message,revision_id')
+              .eq('project_id', id)
+              .order('created_at', { ascending: false })
+              .limit(25)
+          : null,
+      ),
     ]),
   );
-  const [revisions, sources] = context.result;
+  const [revisions, sources, preparation] = context.result;
   if (revisions.error) throw new Error('Layout revisions could not be loaded.');
   if (sources?.error) throw new Error('Source plans could not be loaded.');
+  // Keep the existing import path available until the database migration is applied.
+  const preparationUnavailable =
+    preparation?.error?.code === 'PGRST205' || preparation?.error?.code === '42P01';
+  if (preparation?.error && !preparationUnavailable)
+    throw new Error('Layout preparation status could not be loaded.');
   return (
     <>
       <Link href="/dashboard/projects" className={styles.backLink}>
@@ -45,8 +61,9 @@ export default async function LayoutPage({ params }: { params: Promise<{ id: str
         <section className={styles.panel}>
           <h2>1. Source plan — PDF / CAD</h2>
           <p>
-            Upload the original plan here. It stays private. Plot preparation and map placement
-            follow separately.
+            {preparationUnavailable
+              ? 'Upload the original plan here. Automatic preparation is not configured yet.'
+              : 'Upload a layered DXF or a one-page vector PDF. ClearSquare prepares a private draft for review and map placement.'}
           </p>
           {sources?.data?.length ? (
             <details className={styles.resourceEditor}>
@@ -56,6 +73,12 @@ export default async function LayoutPage({ params }: { params: Promise<{ id: str
           ) : (
             <UploadForm projectId={id} sourceOnly />
           )}
+          <PreparationStatusList
+            projectId={id}
+            jobs={preparation?.data ?? []}
+            sources={sources?.data ?? []}
+            isPlatformAdmin={context.isPlatformAdmin}
+          />
         </section>
       )}
       <section className={styles.panel}>
@@ -77,7 +100,7 @@ export default async function LayoutPage({ params }: { params: Promise<{ id: str
       </section>
       {context.isPlatformAdmin ? (
         <section className={`${styles.panel} ${styles.resourceSection}`}>
-          <h2>2. Prepared plot layout</h2>
+          <h2>Manual JSON import</h2>
           <p>
             Importing creates an immutable draft revision. Previous layouts and plot identities are
             retained.

@@ -6,7 +6,7 @@ import { insideRing } from './landscape-geometry';
 import { addTree, canopy, createTreeArtwork } from './tree-artwork';
 
 /** The curated PDF outline applies only while every source parcel still matches. */
-function matchesCrystalCity(data: ViewerData) {
+export function matchesCrystalCity(data: ViewerData) {
   const source = Object.entries(geometry.plots);
   return (
     data.coordinates.yAxis === 'down' &&

@@ -1,0 +1,127 @@
+.tools,
+.assets {
+  position: fixed;
+  z-index: 12;
+  left: 16px;
+  color: #edf2ef;
+}
+.tools {
+  top: 132px;
+  display: flex;
+  gap: 6px;
+}
+.tools button,
+.tools a,
+.assets button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 1px solid #ffffff36;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: inherit;
+  background: #222825;
+  cursor: pointer;
+}
+.tools a {
+  text-decoration: none;
+}
+.assets button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.assets {
+  top: 177px;
+  width: min(282px, calc(100vw - 32px));
+  max-height: calc(100dvh - 300px);
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid #ffffff30;
+  background: #252b29;
+  padding: 12px;
+  font-size: 14px;
+}
+.assets header,
+.row,
+.placementHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assets h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.assets fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  border: 0;
+  padding: 0;
+}
+.assets label {
+  display: grid;
+  gap: 4px;
+}
+.assets select,
+.assets textarea,
+.assets input[type='text'],
+.assets input[type='search'] {
+  min-height: 34px;
+  color: #edf2ef;
+  background: #191e1c;
+  border: 1px solid #ffffff36;
+  border-radius: 6px;
+}
+.assets textarea {
+  padding: 6px;
+  resize: vertical;
+  width: 100%;
+}
+.locationOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.siteSearch form {
+  display: grid;
+  gap: 6px;
+}
+.assets .check {
+  display: flex;
+  align-items: center;
+}
+.assets .save {
+  background: #d6b879;
+  color: #211d16;
+}
+.assetMarker {
+  width: 28px;
+  height: 28px;
+  border: 2px solid #edf2ef;
+  border-radius: 50%;
+  background: #27332d;
+  color: white;
+  cursor: grab;
+  touch-action: none;
+}
+.assetMarker:active {
+  cursor: grabbing;
+}
+.assetMarker[aria-pressed='true'] {
+  background: #d6b879;
+  color: #211d16;
+}
+@media (max-width: 600px) {
+  .tools {
+    top: 155px;
+  }
+  .assets {
+    top: 200px;
+    max-height: calc(100dvh - 285px);
+  }
+}

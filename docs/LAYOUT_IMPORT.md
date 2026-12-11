@@ -1,6 +1,29 @@
 # Prepared layout import
 
-Phase 2 accepts operator-prepared local geometry. Developers upload their PDF/CAD through Files; our platform operator prepares the plot rings and schedule, then imports them through the project's Layout tab. Uploading a source alone does not convert or replace geometry.
+## Automatic draft preparation
+
+After migration `202612110035_layout_preparation.sql` is applied and the layout worker is running, newly verified DXF and PDF source uploads queue preparation automatically from either Files or Layout. In Layout, a platform admin selects **Review prepared draft**, compares the plan and schedule against the original, and opens **Place layout on satellite map**. The existing review and publication controls still apply. Previous source uploads are not reprocessed automatically.
+
+- **DXF:** Export one phase in model space, with drawing units, straight closed polylines, plot labels inside their polygons, and separate layers for roads, the site boundary, and amenities. Blocks, curves, and unlabelled lots may need a simpler export.
+- **PDF:** Export one vector page. If selectable text is missing, an offline OCR pass reads labels and dimensions. Some CAD exports draw boundaries as adjacent colored triangles, which the worker can join into vector faces. Compare results with the original. Scanned sheets still need a vector export because OCR alone cannot establish parcel geometry.
+- **Measurements:** The first version reads supported printed area and dimension strings near the plot label. Confirm them in the schedule. Missing measurements stay blank. A PDF's page units do not give it a real-world scale.
+- **Appearance:** The private buyer preview uses the same shared road, planting, amenity and selected plot styling as the published viewer. The worker only produces layout data.
+- **Buyer map editing:** Platform admins can choose **Adjust layout on buyer map** to move, rotate, resize and save approximate placement directly over the buyer preview. The **Asset library** panel lets them add, move, rotate, resize or remove a tree, gate or sign, and turn off automatic roadside trees for that revision. Custom assets are stored in the drawing's local coordinates and included in the next full publication. Saving asset edits requires migration `202612110036_layout_asset_library.sql`.
+- **Existing projects:** The draft cannot replace existing plot identities with different keys. Hand-prepared projects may need the manual import and identity reconciliation workflow below.
+
+Run the worker separately from Next.js and the Cloudflare request handler. It polls a database queue, processes one private source at a time, and claims work using leases so multiple workers can run without opening duplicate revisions. Run it as a trusted service with the Supabase project URL and server secret in its environment. Keep the environment file private.
+
+```powershell
+uv run --python 3.13 --with-requirements workers/layout/requirements.txt --env-file .env.local python workers/layout/run.py
+```
+
+For OCR on a local worker, install Tesseract's English language data and set `TESSDATA_PREFIX` to the directory containing `eng.traineddata`. The Docker image includes it.
+
+For an isolated worker, build from `workers/layout` using its Dockerfile. Pass environment variables through the host's secret configuration. Run the container as its non-root user with CPU and memory limits and a writable temporary directory. The standard Next.js release workflow does not start this process.
+
+## Manual fallback
+
+For sources that need manual preparation, developers upload the original through Files and an operator imports the prepared plot rings and schedule in Layout.
 
 ## Workflow
 

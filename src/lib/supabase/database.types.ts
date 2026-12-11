@@ -173,6 +173,19 @@ type Table<Row, Insert = never, Update = never> = {
 export type Database = {
   public: {
     Tables: {
+      layout_decorations: Table<{
+        revision_id: string;
+        version: string;
+        decoration: import('@/features/viewer/layout-decoration').LayoutDecoration;
+      }>;
+      layout_preparation_jobs: Table<{
+        source_file_id: string;
+        project_id: string;
+        status: 'queued' | 'processing' | 'ready' | 'failed' | 'imported';
+        message: string;
+        created_at: string;
+        revision_id: string | null;
+      }>;
       deleted_project_files: Table<{ object_path: string; queued_at: string }>;
       project_publications: Table<import('@/features/publishing/model').Publication>;
       project_publication_state: Table<import('@/features/publishing/model').PublicationState>;
@@ -227,6 +240,19 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      save_layout_decoration: {
+        Args: {
+          target_project: string;
+          target_revision: string;
+          expected_version: string | null;
+          layout_decoration: import('@/features/viewer/layout-decoration').LayoutDecoration;
+        };
+        Returns: string;
+      };
+      open_prepared_layout: {
+        Args: { target_project: string; source_id: string };
+        Returns: string;
+      };
       delete_project: {
         Args: { target_project: string; confirmed_name: string };
         Returns: string;

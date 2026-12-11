@@ -5,10 +5,19 @@ import { polygonCentroid, type Point } from '@/lib/geometry';
 import { createAmenityGardens } from './amenity-artwork';
 import { addTree, createTreeArtwork } from './tree-artwork';
 import { insideRing, edgeDistance } from './landscape-geometry';
+import {
+  markingInsideRoad,
+  roadLanes,
+  roadsideObstacles,
+  roadsideTrees,
+  treesAlongRows,
+} from './road-decoration';
+import type { PlanArtworkGuide } from './shree-ganesh-artwork';
 export { insideRing } from './landscape-geometry';
 
 type PlanFeature = PreparedLayout['features'][number];
 type ProjectPoint = (point: Point) => Point;
+const sahyadriCenterlines: Record<string, number[][]> = sahyadriPlanting.centerlines;
 
 /** The illustrative trees follow this specific source trace and its road junctions. */
 function matchesSahyadriRoads(features: PlanFeature[]) {
@@ -54,9 +63,12 @@ export function createPlanArtwork(
   features: PlanFeature[],
   project: ProjectPoint,
   metresPerUnit = 0,
+  plotRings?: Point[][],
+  guide?: PlanArtworkGuide,
 ) {
   const lanes: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
   const planting = createTreeArtwork();
+  const vergePlanting = createTreeArtwork();
   const labels: {
     id: string;
     text: string;
@@ -64,17 +76,138 @@ export function createPlanArtwork(
     position: Point;
     rotation: number;
     ends: [Point, Point];
+    larger?: boolean;
   }[] = [];
   const treeCenters: { point: Point; radius: number; featureKey: string }[] = [];
+  const curatedRoadside = matchesSahyadriRoads(features);
+  const obstacles =
+    plotRings && !curatedRoadside
+      ? roadsideObstacles([
+          ...plotRings,
+          ...features.filter((f) => f.kind !== 'boundary').map((f) => f.ring),
+        ])
+      : null;
+  const boundary = features.find((f) => f.kind === 'boundary')?.ring;
+  const roadside: { point: Point; radius: number; featureKey: string }[] = [];
+  const addLabel = (
+    id: string,
+    text: string,
+    kind: string,
+    start: Point,
+    end: Point,
+    center: Point,
+    larger?: boolean,
+  ) => {
+    const first = project(start),
+      last = project(end);
+    let rotation =
+      (Math.atan2(
+        -(last[1] - first[1]),
+        (last[0] - first[0]) * Math.cos(centerLatitude(first, last)),
+      ) *
+        180) /
+      Math.PI;
+    if (rotation > 90) rotation -= 180;
+    if (rotation < -90) rotation += 180;
+    labels.push({ id, text, kind, position: project(center), rotation, ends: [first, last], larger });
+  };
   for (const feature of features) {
     if (feature.kind === 'boundary') continue;
+    const tracedLine = curatedRoadside ? sahyadriCenterlines[feature.key] : undefined;
+    if (feature.kind === 'road' && tracedLine) {
+      const line = tracedLine.map(([x, y]): Point => [x, y]);
+      if (markingInsideRoad(line, feature.ring)) {
+        lanes.features.push({
+          type: 'Feature',
+          properties: { key: feature.key, paired: true },
+          geometry: { type: 'LineString', coordinates: line.map(project) },
+        });
+        // Put the label on the longest straight section so it follows the local road angle.
+        const segments = line.slice(1).map((end, i) => {
+          const start = line[i];
+          return { start, end, length: Math.hypot(end[0] - start[0], end[1] - start[1]) };
+        });
+        const { start, end } = segments.reduce((a, b) => (a.length >= b.length ? a : b));
+        addLabel(feature.key, feature.label, 'road', start, end, [
+          (start[0] + end[0]) / 2,
+          (start[1] + end[1]) / 2,
+        ], true);
+        continue;
+      }
+    }
+    if (feature.kind === 'road' && guide?.roadKey === feature.key) {
+      const roads = guide.roads.map((road) => ({
+        ...road,
+        lines: road.lines.filter((line) => markingInsideRoad(line, feature.ring)),
+      }));
+      if (roads.every((road) => road.lines.length)) {
+        roads.forEach((road, index) => {
+          for (const line of road.lines)
+            lanes.features.push({
+              type: 'Feature',
+              properties: { key: feature.key, paired: true },
+              geometry: { type: 'LineString', coordinates: line.map(project) },
+            });
+          const segments = road.lines.flatMap((line) =>
+            line.slice(1).map((end, i) => ({ start: line[i], end })),
+          );
+          const length = ({ start, end }: { start: Point; end: Point }) =>
+            Math.hypot(end[0] - start[0], end[1] - start[1]);
+          const { start, end } = segments.reduce((a, b) => (length(a) >= length(b) ? a : b));
+          addLabel(`${feature.key}-section-${index}`, road.label, 'road', start, end, [
+            (start[0] + end[0]) / 2,
+            (start[1] + end[1]) / 2,
+          ]);
+        });
+        if (obstacles) {
+          for (const tree of treesAlongRows(guide.treeRows, obstacles, 5.65, 27)) {
+            addTree(
+              vergePlanting,
+              tree.point,
+              tree.radius,
+              roadside.length,
+              project,
+              metresPerUnit,
+            );
+            roadside.push({ ...tree, featureKey: feature.key });
+          }
+        }
+        continue;
+      }
+    }
     const a = axis(feature),
       span = a.max - a.min;
     if (!span || !a.width) continue;
-    const start = a.point(a.min + span * 0.08),
+    let start = a.point(a.min + span * 0.08),
       end = a.point(a.max - span * 0.08);
+    let center = polygonCentroid(feature.ring);
+    const branches = feature.kind === 'road' ? roadLanes(feature.ring) : [];
+    for (const branch of branches) {
+      lanes.features.push({
+        type: 'Feature',
+        properties: { key: feature.key, paired: true },
+        geometry: { type: 'LineString', coordinates: branch.line.map(project) },
+      });
+      if (!obstacles || roadside.length >= 40) continue;
+      for (const tree of roadsideTrees(
+        branch,
+        obstacles,
+        boundary,
+        roadside,
+        Math.min(8, 40 - roadside.length),
+      )) {
+        addTree(vergePlanting, tree.point, tree.radius, roadside.length, project, metresPerUnit);
+        roadside.push({ ...tree, featureKey: feature.key });
+      }
+    }
+    if (branches.length && !insideRing(center, feature.ring)) {
+      const line = branches[0].line;
+      center = line[Math.floor(line.length / 2)];
+      start = line[0];
+      end = line.at(-1)!;
+    }
     // Use only in-polygon line segments, even for concave road shapes.
-    if (feature.kind === 'road') {
+    if (feature.kind === 'road' && !branches.length) {
       let segment: Point[] = [];
       const flush = () => {
         if (segment.length > 1)
@@ -95,27 +228,8 @@ export function createPlanArtwork(
       }
       flush();
     }
-    const center = polygonCentroid(feature.ring);
     if (insideRing(center, feature.ring)) {
-      const first = project(start),
-        last = project(end);
-      let rotation =
-        (Math.atan2(
-          -(last[1] - first[1]),
-          (last[0] - first[0]) * Math.cos(centerLatitude(first, last)),
-        ) *
-          180) /
-        Math.PI;
-      if (rotation > 90) rotation -= 180;
-      if (rotation < -90) rotation += 180;
-      labels.push({
-        id: feature.key,
-        text: feature.label,
-        kind: feature.kind,
-        position: project(center),
-        rotation,
-        ends: [first, last],
-      });
+      addLabel(feature.key, feature.label, feature.kind, start, end, center);
     }
     if (feature.kind !== 'amenity') continue;
     const xs = feature.ring.map((p) => p[0]),
@@ -148,7 +262,7 @@ export function createPlanArtwork(
       }
     }
   }
-  if (matchesSahyadriRoads(features)) {
+  if (curatedRoadside) {
     sahyadriPlanting.trees.forEach(([x, y, radius], index) => {
       addTree(planting, [x, y], radius, index, project, metresPerUnit);
     });
@@ -158,6 +272,8 @@ export function createPlanArtwork(
     ...planting,
     labels,
     treeCenters,
+    roadside,
+    vergePlanting,
     gardens: createAmenityGardens(features, project),
   };
 }

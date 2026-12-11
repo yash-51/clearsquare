@@ -48,6 +48,12 @@ before(async () => {
       'utf8',
     ),
   );
+  await db.exec(
+    await readFile(
+      new URL('../supabase/migrations/202612110037_map_request_limit.sql', import.meta.url),
+      'utf8',
+    ),
+  );
 });
 after(() => db.close());
 
@@ -78,7 +84,7 @@ test('migration preserves historical usage and status checks do not consume cate
       second = await budget();
     assert.equal(first.day_used, 2000);
     assert.equal(first.unclassified_used, 2000);
-    assert.equal(first.minute_limit, 700);
+    assert.equal(first.minute_limit, 600);
     assert.deepEqual(first.usage, {
       tiles: { used: 0, limit: 10000 },
       metadata: { used: 0, limit: 500 },

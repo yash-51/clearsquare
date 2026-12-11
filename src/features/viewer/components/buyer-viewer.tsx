@@ -32,6 +32,8 @@ import { useBuyerAnalytics } from './use-buyer-analytics';
 import { supportsPhaseTwo, type PhaseTwoPlacement } from '../phase-two-placement';
 import { usePhaseTwoAdjustment } from './use-phase-two-adjustment';
 import { plotStatusPalettes, type PlotStatusPalette } from '../palette';
+import type { LayoutDecoration } from '../layout-decoration';
+import type { ViewerMapProps } from './viewer-map';
 const ViewerMap = dynamic(() => import('./buyer-map'), {
   ssr: false,
   loading: () => (
@@ -48,11 +50,19 @@ export default function BuyerViewer({
   mapAccess = null,
   phaseTwoPlacement,
   canAdjustPhaseTwo = false,
+  decoration,
+  placementEdit,
+  onPlacementPin,
+  assetSelection,
 }: {
   data: ViewerData;
   mapAccess?: ViewerMapAccess | null;
   phaseTwoPlacement?: PhaseTwoPlacement;
   canAdjustPhaseTwo?: boolean;
+  decoration?: LayoutDecoration;
+  placementEdit?: ViewerMapProps['placementEdit'];
+  onPlacementPin?: ViewerMapProps['onPlacementPin'];
+  assetSelection?: ViewerMapProps['assetSelection'];
 }) {
   const live = useLiveInventory(initialData);
   const data = live.data;
@@ -270,6 +280,10 @@ export default function BuyerViewer({
     >
       <ViewerMap
         data={data}
+        decoration={decoration}
+        placementEdit={placementEdit}
+        onPlacementPin={onPlacementPin}
+        assetSelection={assetSelection}
         phaseTwoAdjustment={phaseTwoAdjustment}
         mapAccess={mapAccess}
         bottomInset={190}

@@ -14,6 +14,8 @@ import { getSiteContext } from '../site-context';
 export default function BuyerMap({
   mapAccess,
   paletteTrial,
+  placementEdit,
+  onPlacementPin,
   ...props
 }: Omit<ViewerMapProps, 'placement' | 'landscaping' | 'satellite' | 'onImageryError' | 'mapRef'> & {
   mapAccess: ViewerMapAccess | null;
@@ -109,12 +111,21 @@ export default function BuyerMap({
     // A user selected a nearby view. Start at most one new session for that action.
     if (!preview && !pending) openMap();
   }, [props.nearbySelection]);
+  useEffect(() => {
+    if (onPlacementPin && mapAccess) setMode('satellite');
+  }, [Boolean(onPlacementPin), Boolean(mapAccess)]);
   return (
     <>
       <ViewerMap
         {...props}
         landscaping={landscaping}
-        placement={preview || getSiteContext(props.data) ? mapAccess?.placement : undefined}
+        placementEdit={placementEdit}
+        onPlacementPin={onPlacementPin}
+        placement={
+          preview || getSiteContext(props.data)
+            ? (placementEdit?.transform ?? mapAccess?.placement)
+            : undefined
+        }
         mapRef={map}
         onImageryError={(tile) => {
           source.markTileFailed(tile);
