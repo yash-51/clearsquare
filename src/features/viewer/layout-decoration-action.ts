@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { requireProject } from '@/features/projects/access';
 import { layoutExtent } from '@/features/alignment/layout-extent';
 import { layoutDecorationSchema, type LayoutDecoration } from './layout-decoration';
+import { roadMarkingFits } from './layout-linework';
 
 export async function saveLayoutDecoration(
   projectId: string,
@@ -29,6 +30,11 @@ export async function saveLayoutDecoration(
     .eq('id', revisionId)
     .maybeSingle();
   if (revision.error || !revision.data) return { error: 'Could not load this layout revision.' };
+  const roads = revision.data.local_features.features
+    .filter(({ kind }) => kind === 'road')
+    .map(({ ring }) => ring);
+  if (input.data.decoration.roadMarkings?.some(({ points }) => !roadMarkingFits(points, roads)))
+    return { error: 'Keep each marking inside one road. Use separate markings for different roads.' };
   const { minX, minY, width, height, longest } = layoutExtent(revision.data.local_features);
   const margin = longest * 0.15;
   if (

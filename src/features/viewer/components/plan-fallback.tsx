@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { createPlanArtwork } from '../plan-artwork';
+import { layoutRoadMarkings } from '../layout-linework';
 import { createAmenityAssets } from '../amenity-assets';
 import { createSitePresentation, matchesCrystalCity } from '../site-presentation';
 import { shreeGaneshArtworkGuide } from '../shree-ganesh-artwork';
@@ -39,6 +40,7 @@ export function PlanFallback({
   onAmenities?: () => void;
 }) {
   const dragging = useRef<{ id: string; x: number; y: number } | null>(null);
+  const drawing = assetSelection?.drawing;
   const artwork = useMemo(
     () =>
       createPlanArtwork(
@@ -51,6 +53,10 @@ export function PlanFallback({
     [data, scene],
   );
   const site = useMemo(() => createSitePresentation(data, scene.toSvg), [data, scene]);
+  const lanes = useMemo(
+    () => layoutRoadMarkings(artwork.lanes, decoration, scene.toSvg),
+    [artwork.lanes, decoration, scene.toSvg],
+  );
   const facilities = useMemo(() => createAmenityAssets(data, scene.toSvg), [data, scene]);
   const placed = useMemo(
     () => decoration?.placed.length
@@ -63,6 +69,13 @@ export function PlanFallback({
       <svg
         viewBox={scene.svgViewBox}
         aria-label="2D layout fallback"
+        style={drawing ? { cursor: 'crosshair' } : undefined}
+        onClick={drawing ? (event) => {
+          const matrix = event.currentTarget.getScreenCTM();
+          if (!matrix) return;
+          const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+          drawing.onPoint([point.x, data.coordinates.yAxis === 'up' ? -point.y : point.y]);
+        } : undefined}
 
       >
         {data.features
@@ -83,7 +96,7 @@ export function PlanFallback({
               tabIndex={0}
               aria-label={`Plot ${p.label}`}
               aria-pressed={selected === p.id}
-              onClick={() => onSelect(p.id)}
+              onClick={drawing ? undefined : () => onSelect(p.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -132,7 +145,7 @@ export function PlanFallback({
               strokeDasharray={`${scene.labelSize * 0.8} ${scene.labelSize * 0.5}`}
             />
           ))}
-          {artwork.lanes.features.map((f, i) => (
+          {lanes.features.map((f, i) => (
             <polyline
               key={i}
               points={f.geometry.coordinates.map((p) => p.join(',')).join(' ')}
@@ -229,7 +242,17 @@ export function PlanFallback({
             );
           })}
         </g>
-        {assetSelection && decoration?.placed.map((asset, index) => {
+        {drawing && (
+          <g pointerEvents="none">
+            <polyline points={drawing.points.map((point) => scene.toSvg(point).join(',')).join(' ')}
+              fill="none" stroke="#f9d679" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+            {drawing.points.map((point, index) => {
+              const [x, y] = scene.toSvg(point);
+              return <circle key={index} cx={x} cy={y} r={scene.labelSize / 3} fill="#f9d679" />;
+            })}
+          </g>
+        )}
+        {assetSelection && !drawing && decoration?.placed.map((asset, index) => {
           const [x, y] = scene.toSvg([asset.x, asset.y]);
           const radius = scene.labelSize * 0.9;
           const selected = assetSelection.selectedId === asset.id;

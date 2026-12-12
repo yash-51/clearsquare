@@ -3,10 +3,11 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin, Plus, X } from 'lucide-react';
-import { polygonCentroid } from '@/lib/geometry';
+import { polygonCentroid, type Point } from '@/lib/geometry';
 import type { VisualPlacementEditor } from '@/features/alignment/visual-editor';
 import { placeLayout, type PlacementTransform } from '@/features/alignment/visual-model';
 import { saveVisualPlacement } from '@/features/alignment/visual-actions';
+import { layoutExtent } from '@/features/alignment/layout-extent';
 import BuyerViewer from './buyer-viewer';
 import {
   defaultLayoutDecoration,
@@ -14,6 +15,7 @@ import {
   type PlacedLayoutAsset,
 } from '../layout-decoration';
 import { saveLayoutDecoration } from '../layout-decoration-action';
+import { roadMarkingFits, treeRowPoints } from '../layout-linework';
 import { BuyerPlacementPanel } from './buyer-placement-panel';
 import styles from './buyer-layout-studio.module.css';
 
@@ -57,6 +59,8 @@ export function BuyerLayoutStudio({
   const [selectedId, setSelectedId] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
+  const [drawing, setDrawing] = useState<{ kind: 'road' | 'trees'; points: Point[] } | null>(null);
+  const [treeCount, setTreeCount] = useState(8);
   const selected = draft.placed.find((asset) => asset.id === selectedId);
   const dirty = draft !== baseline;
   const placementDirty =
@@ -150,6 +154,53 @@ export function BuyerLayoutStudio({
       placed: [...state.placed, { id, kind, x, y, rotation: 0, scale: 1 }],
     }));
   }
+  function addDrawingPoint(point: Point) {
+    setDrawing((current) => {
+      if (!current || current.points.length >= (current.kind === 'road' ? 24 : 2))
+        return current;
+      const last = current.points.at(-1);
+      if (last && last[0] === point[0] && last[1] === point[1]) return current;
+      return { ...current, points: [...current.points, point] };
+    });
+  }
+  function finishDrawing() {
+    if (!drawing || drawing.points.length < 2) return;
+    const roads = data.features.filter(({ kind }) => kind === 'road').map(({ ring }) => ring);
+    if (drawing.kind === 'road') {
+      if (!roadMarkingFits(drawing.points, roads)) {
+        setFeedback({ error: true, text: 'Keep the whole marking inside one road polygon.' });
+        return;
+      }
+      const marking = { id: crypto.randomUUID(), points: drawing.points };
+      setDraft((state) => ({ ...state, roadMarkings: [...(state.roadMarkings ?? []), marking] }));
+      setFeedback({ error: false, text: 'Marking added. Save assets to keep it.' });
+    } else {
+      const [start, end] = drawing.points;
+      const { minX, minY, width, height, longest } = layoutExtent(editor.layout);
+      const margin = longest * 0.15;
+      if ([start, end].some(([x, y]) =>
+        x < minX - margin || x > minX + width + margin ||
+        y < minY - margin || y > minY + height + margin,
+      )) {
+        setFeedback({ error: true, text: 'Keep the tree row on or near the layout.' });
+        return;
+      }
+      const points = treeRowPoints(start, end, treeCount, [...roads, ...data.plots.map(({ ring }) => ring)]);
+      const positions = points.filter(([x, y]) =>
+        !draft.placed.some((asset) => asset.x === x && asset.y === y),
+      );
+      if (!positions.length || positions.length + draft.placed.length > 60) {
+        setFeedback({ error: true, text: 'Draw the row outside plots and roads. A layout can hold up to 60 placed assets.' });
+        return;
+      }
+      const trees = positions.map(([x, y]): PlacedLayoutAsset => ({
+        id: crypto.randomUUID(), kind: 'tree', x, y, rotation: 0, scale: 1,
+      }));
+      setDraft((state) => ({ ...state, placed: [...state.placed, ...trees] }));
+      setFeedback({ error: false, text: `${trees.length} trees added.${trees.length < treeCount ? ' Occupied positions were skipped.' : ''} Save assets to keep them.` });
+    }
+    setDrawing(null);
+  }
   async function save() {
     const changes = draft;
     setSaving(true);
@@ -200,7 +251,8 @@ export function BuyerLayoutStudio({
             ? {
                 selectedId,
                 onSelect: setSelectedId,
-                onMove: saving ? undefined : (id, [x, y]) => changeAsset(id, { x, y }),
+                onMove: saving || drawing ? undefined : (id, [x, y]) => changeAsset(id, { x, y }),
+                drawing: drawing ? { points: drawing.points, onPoint: addDrawingPoint } : undefined,
               }
             : undefined
         }
@@ -223,6 +275,7 @@ export function BuyerLayoutStudio({
           aria-expanded={panel === 'placement'}
           onClick={() => {
             setPickingPin(false);
+            setDrawing(null);
             setPanel(panel === 'placement' ? null : 'placement');
           }}
         >
@@ -232,6 +285,7 @@ export function BuyerLayoutStudio({
           type="button"
           aria-expanded={panel === 'assets'}
           onClick={() => {
+            setDrawing(null);
             setPanel(panel === 'assets' ? null : 'assets');
           }}
         >
@@ -246,6 +300,7 @@ export function BuyerLayoutStudio({
               type="button"
               aria-label="Close asset library"
               onClick={() => {
+                setDrawing(null);
                 setPanel(null);
               }}
             >
@@ -259,6 +314,69 @@ export function BuyerLayoutStudio({
             </p>
           )}
           <fieldset disabled={saving}>
+            {drawing ? (
+              <>
+                <p>{drawing.kind === 'road'
+                  ? 'Click along the road where the dashed line should go. Add a point at each bend.'
+                  : 'Click the start and end of the tree row. Trees are spaced evenly between them.'}</p>
+                {drawing.kind === 'trees' && (
+                  <label>
+                    Number of trees
+                    <select value={treeCount} onChange={(event) => setTreeCount(Number(event.target.value))}>
+                      {Array.from({ length: 29 }, (_, i) => i + 2).map((count) =>
+                        <option key={count} value={count}>{count}</option>,
+                      )}
+                    </select>
+                  </label>
+                )}
+                <p>{drawing.points.length} points placed</p>
+                <div className={styles.row}>
+                  <button type="button" disabled={!drawing.points.length}
+                    onClick={() => setDrawing({ ...drawing, points: drawing.points.slice(0, -1) })}>
+                    Undo point
+                  </button>
+                  <button type="button" onClick={() => { setDrawing(null); setFeedback(null); }}>Cancel</button>
+                </div>
+                <button type="button" disabled={drawing.points.length < 2} onClick={finishDrawing}>
+                  {drawing.kind === 'road' ? 'Add marking' : 'Add tree row'}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" disabled={!data.features.some(({ kind }) => kind === 'road') ||
+                  (draft.roadMarkings?.length ?? 0) >= 24}
+                  onClick={() => { setFeedback(null); setDrawing({ kind: 'road', points: [] }); }}>
+                  Draw road marking
+                </button>
+                <label className={styles.check}>
+                  <input type="checkbox" checked={draft.automaticRoadMarkings !== false}
+                    onChange={(event) => {
+                      const automaticRoadMarkings = event.target.checked;
+                      setDraft((state) => ({ ...state, automaticRoadMarkings }));
+                    }} />
+                  Automatic road markings
+                </label>
+                {Boolean(draft.roadMarkings?.length) && draft.automaticRoadMarkings !== false && (
+                  <p>Turn off automatic road markings to show only the lines you draw.</p>
+                )}
+                {draft.roadMarkings?.map((line, i) => (
+                  <div className={styles.row} key={line.id}>
+                    <span>Marking {i + 1}</span>
+                    <button type="button" aria-label={`Remove marking ${i + 1}`}
+                      onClick={() => setDraft((state) => ({
+                        ...state, roadMarkings: state.roadMarkings?.filter(({ id }) => id !== line.id),
+                      }))}>
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button type="button" disabled={draft.placed.length > 58}
+                  onClick={() => { setFeedback(null); setDrawing({ kind: 'trees', points: [] }); }}>
+                  Draw tree row
+                </button>
+              </>
+            )}
+            {!drawing && <>
             <label className={styles.check}>
               <input
                 type="checkbox"
@@ -350,10 +468,11 @@ export function BuyerLayoutStudio({
               </>
             )}
             <p>Drag an asset marker to move it.</p>
+            </>}
             <button
               type="button"
               className={styles.save}
-              disabled={!dirty || decorationUnavailable}
+              disabled={!dirty || decorationUnavailable || Boolean(drawing)}
               onClick={save}
             >
               {saving ? 'Saving…' : 'Save assets'}

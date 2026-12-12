@@ -7,6 +7,7 @@ import { Bookmark, Move } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ViewerData } from '../model';
 import { createPlanScene } from '../scene';
+import { drawingPreview, layoutRoadMarkings } from '../layout-linework';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 import { withSatelliteFocus } from '../satellite-focus';
@@ -61,6 +62,7 @@ export type ViewerMapProps = {
     selectedId: string;
     onSelect: (id: string) => void;
     onMove?: (id: string, point: Point) => void;
+    drawing?: { points: Point[]; onPoint: (point: Point) => void };
   };
   placementEdit?: {
     transform: PlacementTransform;
@@ -123,6 +125,15 @@ export default function ViewerMap({
   // Geometry stays fixed across inventory refreshes, preserving camera and map session.
   const geometry = useRef(data).current;
   const scene = useMemo(() => createPlanScene(geometry, placement), [geometry, placement]);
+  const drawing = assetSelection?.drawing;
+  const drawingData = useMemo(
+    () => drawing?.points.length ? drawingPreview(drawing.points, scene.toDisplay) : undefined,
+    [drawing?.points, scene.toDisplay],
+  );
+  const artwork = useMemo(() => ({
+    ...scene.artwork,
+    lanes: layoutRoadMarkings(scene.artwork.lanes, decoration, scene.toDisplay),
+  }), [scene, decoration]);
   const editingPlacement = Boolean(placementEdit?.onMove);
   const placementOpacity = placementEdit?.opacity ?? 1;
   const fittedEditorSite = useRef(false);
@@ -518,11 +529,15 @@ export default function ViewerMap({
                   onPlacementPin([event.lngLat.lng, event.lngLat.lat]);
                 return;
               }
+              if (drawing) {
+                drawing.onPoint(scene.fromDisplay([event.lngLat.lng, event.lngLat.lat]));
+                return;
+              }
               const id = event.features?.[0]?.properties?.id;
               if (typeof id === 'string' && data.plots.some((p) => p.id === id)) onSelect(id);
             }}
             interactiveLayerIds={['parcels-fill']}
-            cursor={onPlacementPin && satellite?.visible ? 'crosshair' : undefined}
+            cursor={drawing || (onPlacementPin && satellite?.visible) ? 'crosshair' : undefined}
             onError={(event) => {
               if (event.error?.name === 'AbortError') return;
               if (satellite) {
@@ -621,7 +636,7 @@ export default function ViewerMap({
             {landscaping && placedArtwork && (
               <PlacedAssetsLayer artwork={placedArtwork} perspective={perspective} />
             )}
-            {assetSelection && decoration?.placed.map((asset, i) => {
+            {assetSelection && !drawing && decoration?.placed.map((asset, i) => {
               let point: Point;
               try { point = scene.toDisplay([asset.x, asset.y]); }
               catch { return null; }
@@ -688,15 +703,26 @@ export default function ViewerMap({
             )}
             <PlanArtworkLayer
               prefix="buyer-art"
-              artwork={scene.artwork}
+              artwork={artwork}
               landscaping={landscaping}
               automaticTrees={decoration?.automaticTrees}
               amenityLandscaping={landscaping && !scene.amenityAssets.assets.length}
               perspective={perspective}
               visibleLabels={featureLabels}
-              onAmenities={onAmenities}
+              onAmenities={drawing ? undefined : onAmenities}
               amenityHeaders={scene.amenityAssets.headers}
             />
+            {drawingData && (
+              <Source id="layout-drawing-preview" type="geojson" data={drawingData}>
+                <Layer id="layout-drawing-line" type="line"
+                  filter={['==', ['geometry-type'], 'LineString']}
+                  paint={{ 'line-color': '#f9d679', 'line-width': 3 }} />
+                <Layer id="layout-drawing-points" type="circle"
+                  filter={['==', ['geometry-type'], 'Point']}
+                  paint={{ 'circle-color': '#f9d679', 'circle-radius': 5,
+                    'circle-stroke-color': '#222825', 'circle-stroke-width': 1 }} />
+              </Source>
+            )}
             {landscaping && (
               <AmenityAssetsLayer
                 artwork={scene.amenityAssets}
@@ -722,11 +748,11 @@ export default function ViewerMap({
                     aria-label={`Plot ${p.label}`}
                     aria-pressed={selected === p.id}
                     onClick={(e) => {
-                      if (onPlacementPin) return;
+                      if (onPlacementPin || drawing) return;
                       e.stopPropagation();
                       onSelect(p.id);
                     }}
-                    style={onPlacementPin ? { pointerEvents: 'none' } : undefined}
+                    style={onPlacementPin || drawing ? { pointerEvents: 'none' } : undefined}
                   >
                     {saved.includes(p.id) && (
                       <Bookmark size={9} fill="currentColor" aria-hidden="true" />

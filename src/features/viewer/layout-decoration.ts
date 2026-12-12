@@ -16,6 +16,16 @@ export const placedLayoutAssetSchema = z.strictObject({
 });
 export const layoutDecorationSchema = z.strictObject({
   automaticTrees: z.boolean(),
+  automaticRoadMarkings: z.boolean().optional(),
+  roadMarkings: z.array(z.strictObject({
+    id: z.uuid(),
+    points: z.array(z.tuple([
+      z.number().finite().min(-1e7).max(1e7),
+      z.number().finite().min(-1e7).max(1e7),
+    ])).min(2).max(24).refine((points) =>
+      points.slice(1).every(([x, y], i) => x !== points[i][0] || y !== points[i][1]),
+    ),
+  })).max(24).refine((lines) => new Set(lines.map(({ id }) => id)).size === lines.length).optional(),
   placed: z
     .array(placedLayoutAssetSchema)
     .max(60)
