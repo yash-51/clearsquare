@@ -3,11 +3,24 @@ import type { MapRef } from 'react-map-gl/maplibre';
 import type { CameraOptions, MapEventType } from 'maplibre-gl';
 
 const openingZoomOffset = 0.55;
-const minimumVisibleZoom = 0.25;
 const maximumTileWait = 2300;
 const previewHold = 180;
 const titleHold = 1050;
 const travelTime = 1450;
+
+export function openingZoomFor(arrivalZoom: number, minimumZoom: number, mobile: boolean) {
+  const minimumVisibleZoom = mobile ? 0.14 : 0.25;
+  // MapLibre rounds raster zoom for the satellite source's power-of-two tiles.
+  // Keep the opening camera within the same raster level as the landing camera.
+  const rasterZoomFloor = Math.round(arrivalZoom) - (mobile ? 0.35 : 0.48);
+  return Math.max(
+    minimumZoom,
+    Math.min(
+      arrivalZoom - minimumVisibleZoom,
+      Math.max(arrivalZoom - openingZoomOffset, rasterZoomFloor),
+    ),
+  );
+}
 
 export function useMapIntro(
   mapRef: RefObject<MapRef | null>,
@@ -21,21 +34,18 @@ export function useMapIntro(
 
   useEffect(() => {
     const map = mapRef.current?.getMap();
-    if (!enabled || !map || started.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (
+      !enabled ||
+      !map ||
+      started.current ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
       return;
     const arrival = arrivalCamera();
     if (!arrival || arrival.zoom === undefined) return;
-    // MapLibre rounds raster zoom for the satellite source's power-of-two tiles.
-    // Where possible, keep both ends of the move above the same half-level threshold.
-    const rasterZoomFloor = Math.round(arrival.zoom) - 0.48;
-    const openingZoom = Math.max(
-      map.getMinZoom(),
-      Math.min(
-        arrival.zoom - minimumVisibleZoom,
-        Math.max(arrival.zoom - openingZoomOffset, rasterZoomFloor),
-      ),
-    );
-    if (arrival.zoom - openingZoom < 0.2) return;
+    const mobile = map.getContainer().clientWidth < 650;
+    const openingZoom = openingZoomFor(arrival.zoom, map.getMinZoom(), mobile);
+    if (arrival.zoom - openingZoom < 0.1) return;
     started.current = true;
     map.jumpTo({ ...arrival, zoom: openingZoom });
     setStage('preview');
