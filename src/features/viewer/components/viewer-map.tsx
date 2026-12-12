@@ -33,6 +33,8 @@ import { MIN_PREVIEW_ZOOM } from '@/features/maps/preview-model';
 import type { Point } from '@/lib/geometry';
 import { placedAssetArtwork } from '../placed-asset-artwork';
 import { PlacedAssetsLayer } from './placed-assets-layer';
+import { useMapIntro } from './use-map-intro';
+import introStyles from './map-intro.module.css';
 import type { LayoutDecoration } from '../layout-decoration';
 import { layoutAssetCatalog } from '../layout-decoration';
 import studioStyles from './buyer-layout-studio.module.css';
@@ -285,7 +287,7 @@ export default function ViewerMap({
     }
     return frame;
   };
-  const fitView = (orientation: typeof overhead, duration: number) => {
+  const fittedView = (orientation: typeof overhead) => {
     const current = map.current;
     if (!current) return;
     const maxZoom = satellite?.preview.maxZoom ?? 22;
@@ -294,8 +296,6 @@ export default function ViewerMap({
       padding: padding(orientation.pitch >= 5),
       maxZoom,
       ...orientation,
-      linear: true,
-      duration,
     };
     const fitted = current.cameraForBounds(viewBounds, options);
     if (!fitted || fitted.zoom === undefined) return;
@@ -306,7 +306,11 @@ export default function ViewerMap({
       orientation.bearing === crystalCityPerspective.bearing;
     // The geographic bounding box includes empty corners beside the diagonal plan.
     const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : 0));
-    current.easeTo({ ...fitted, ...orientation, zoom, duration });
+    return { ...fitted, ...orientation, zoom };
+  };
+  const fitView = (orientation: typeof overhead, duration: number) => {
+    const target = fittedView(orientation);
+    if (target) map.current?.easeTo({ ...target, duration });
   };
   const fit = () => {
     const current = map.current;
@@ -418,6 +422,18 @@ export default function ViewerMap({
     );
     if (Math.hypot(...offset) > 1) current.panBy(offset, { duration: reduced ? 0 : 250 });
   }, [selected, showingCard, ready, fallback, compact, short, reduced, scene]);
+  const intro = useMapIntro(
+    map,
+    Boolean(
+      ready && !fallback && data.publication && placement && satellite?.visible &&
+      !satellite.expired && !selected && !showingNearby && !editingPlacement && !adjustment.enabled,
+    ),
+    () => fittedView(
+      !data.project.perspective_enabled
+        ? overhead
+        : savedContext ? crystalCityPerspective : standardPerspective,
+    ),
+  );
   const togglePerspective = () => {
     onExplore?.();
     const next = (map.current?.getPitch() ?? 0) < 5;
@@ -482,7 +498,7 @@ export default function ViewerMap({
             }}
             onIdle={updateLabels}
             onResize={() => {
-              if (ready && !adjustingPhaseTwo) fit();
+              if (ready && !adjustingPhaseTwo && !intro.stage) fit();
             }}
             onRotate={(event) => {
               if (compassNeedle.current)
@@ -735,7 +751,7 @@ export default function ViewerMap({
                 {selectedCard}
               </Popup>
             )}
-            {nearbyVisible && onNearbySelect && (
+            {!intro.stage && nearbyVisible && onNearbySelect && (
               <NearbyMapMarkers
                 places={nearbyPlaces}
                 site={{
@@ -752,6 +768,18 @@ export default function ViewerMap({
           </Map>
         )}
       </div>
+      {intro.stage && (
+        <div className={introStyles.overlay} data-map-intro={intro.stage}>
+          {intro.stage !== 'preview' && (
+            <>
+              <p className={introStyles.title} aria-hidden="true">{data.project.name}</p>
+              <button className={introStyles.skip} type="button" onClick={intro.skip}>
+                Skip introduction
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {adjustment.enabled &&
         context &&
         !fallback &&
