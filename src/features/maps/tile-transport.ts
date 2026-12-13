@@ -1,6 +1,6 @@
 import { MIN_PREVIEW_ZOOM, isAllowedTile, type SatellitePreview } from './preview-model';
 import { createInFlightRequests } from './in-flight';
-import { mapResponseError, type MapRecoveryIssue } from './map-failure';
+import { MapRequestError, mapResponseError, type MapRecoveryIssue } from './map-failure';
 import { createMapRequestQueue } from './map-request-queue';
 
 export type SatelliteTile = { z: number; x: number; y: number };
@@ -29,6 +29,7 @@ export function createSatelliteTransport({
   const queue = createMapRequestQueue({ now, onIssue });
   const failedCredits = new Set<number>();
   const failedTiles = new Map<string, SatelliteTile>();
+  let transientRetriesLeft = 2;
   function requireLiveView(signal: AbortSignal) {
     signal.throwIfAborted();
     if (preview.expiresAt <= now()) throw new Error('Satellite viewing session expired.');
@@ -67,8 +68,8 @@ export function createSatelliteTransport({
     try {
       await ensureCredits(z);
       controller.signal.throwIfAborted();
-      const data = await requestTile(key, controller.signal, (signal) =>
-        queue.run(async (requestSignal) => {
+      const data = await requestTile(key, controller.signal, (signal) => {
+        const fetchTile = async (requestSignal: AbortSignal) => {
           requireLiveView(requestSignal);
           const response = await fetcher(
             preview.publicId
@@ -86,8 +87,22 @@ export function createSatelliteTransport({
             throw mapResponseError(response);
           }
           return response.arrayBuffer();
-        }, signal),
-      );
+        };
+        return queue.run(async (requestSignal) => {
+          try {
+            return await fetchTile(requestSignal);
+          } catch (error) {
+            const temporary = error instanceof MapRequestError
+              ? error.failure.reason === 'unavailable' && [502, 503, 504].includes(error.failure.status)
+              : error instanceof TypeError;
+            if (!temporary || requestSignal.aborted || !transientRetriesLeft) throw error;
+            // Share the retry budget across the map so an outage cannot double the tile traffic.
+            transientRetriesLeft--;
+            await new Promise<void>((resolve) => setTimeout(resolve, 200));
+            return fetchTile(requestSignal);
+          }
+        }, signal);
+      });
       failedTiles.delete(key);
       return { data };
     } catch (error) {

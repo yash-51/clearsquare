@@ -82,6 +82,8 @@
 .headerInner,
 .hero,
 .buyer,
+.liveProjects,
+.blog,
 .how,
 .projectDetails,
 .salesInner,
@@ -442,6 +444,103 @@
 .mapFrame:hover .mapLink {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.liveProjects {
+  padding-block: 24px clamp(26px, 4vw, 52px);
+  border-top: 1px solid var(--rule);
+}
+
+.liveProjects h2 {
+  font-size: clamp(27px, 4vw, 39px);
+}
+
+.liveProjects .projectCards {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.projectCard {
+  display: grid;
+  grid-template-columns: clamp(76px, 24vw, 108px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 78px;
+  padding: 8px 12px 8px 8px;
+  color: #fff4ed;
+  background: #2a2b30;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+}
+
+.projectCard:hover,
+.projectCard:focus-visible {
+  border-color: var(--accent-light);
+}
+
+.projectCard .projectThumbnail {
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.projectCardCopy {
+  display: grid;
+  gap: 3px;
+  line-height: 1.2;
+}
+
+.projectCardCopy strong {
+  font-size: clamp(15px, 2.7vw, 19px);
+}
+
+.projectCardCopy span {
+  color: var(--night-muted);
+  font-size: 13px;
+}
+
+.projectCard > svg {
+  color: var(--accent-light);
+}
+
+.blog {
+  padding-block: 34px var(--section-space);
+  border-top: 1px solid var(--rule);
+}
+
+.blog ul {
+  display: grid;
+  margin-top: 16px;
+}
+
+.blog .link {
+  justify-content: space-between;
+  width: 100%;
+  padding-block: 9px;
+}
+
+.blog li + li {
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 680px) {
+  .liveProjects .projectCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .projectCard {
+    min-height: 88px;
+    padding-inline-end: 16px;
+  }
+  .blog ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+  }
+  .blog li + li {
+    border-top: 0;
+  }
 }
 
 .featureGroup li {

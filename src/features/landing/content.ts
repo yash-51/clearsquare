@@ -3,14 +3,29 @@ import { PUBLIC_SITE_ORIGIN } from '@/lib/public-site';
 
 export const buyerMap = `${PUBLIC_SITE_ORIGIN}/p/82d4e9cc-b7f7-4c82-813b-02876a139d5b`;
 
+export const liveProjects = [
+  {
+    name: 'Sahyadri Green Valley',
+    location: 'Patharwadi, Pune',
+    href: '/p/3223359e-d19b-4133-8e20-82a5b642d7b6',
+    thumbnail: '/landing/sahyadri-green-valley-plan.webp',
+  },
+  {
+    name: 'Vrundavan Park',
+    location: 'Kesnand, Pune',
+    href: '/p/da03568c-3f27-43c9-8ed8-918b4f83c247',
+    thumbnail: '/landing/vrundavan-park-plan.webp',
+  },
+] as const;
+
 const commercialWhatsApp = 'https://wa.me/919172406654';
 export function whatsAppUrl(message: string) {
   return `${commercialWhatsApp}?text=${encodeURIComponent(message)}`;
 }
 
 export const launchOffer = {
-  price: '₹14,999',
-  regularPrice: '₹25,999',
+  price: '₹19,999',
+  regularPrice: '₹29,999',
 };
 
 export const projectPlans = [
@@ -41,7 +56,7 @@ export const planIncludes = [
 ];
 
 export const navigation = [
-  ['Buyer map', '#buyer-map'],
+  ['Live projects', '#live-projects'],
   ['Features', '#features'],
   ['How it works', '#how-it-works'],
   ['For sales teams', '#sales'],

@@ -208,10 +208,34 @@ test('manual retry selects only failed tiles and preserves successful attributio
     .map(({ z, x, y }) => `test://tiles/${z}/${x}/${y}`);
   assert.deepEqual(retryUrls, [badTile]);
   await Promise.all(retryUrls.map((url) => transport({ url }, new AbortController())));
-  assert.equal(requests.filter((path) => path.endsWith(badPath)).length, 2);
+  assert.equal(requests.filter((path) => path.endsWith(badPath)).length, 3);
   assert.equal(requests.filter((path) => path.endsWith(new URL(goodTile).pathname)).length, 1);
   assert.equal(creditCalls, 1);
   assert.deepEqual(transport.retryFailedTiles(), []);
+  transport.dispose();
+});
+
+test('transient tile failures get at most two extra requests per map session', async () => {
+  const counts = new Map<string, number>();
+  const issues: (string | undefined)[] = [];
+  const transport = createSatelliteTransport({
+    preview: preview(),
+    onCopyright: () => {},
+    onIssue: (issue) => issues.push(issue?.reason),
+    loadAttribution: async () => 'Credits',
+    fetcher: async (input) => {
+      const path = String(input).split('?')[0];
+      const attempts = (counts.get(path) ?? 0) + 1;
+      counts.set(path, attempts);
+      return new Response(new Uint8Array([1]), { status: attempts === 1 ? 503 : 200 });
+    },
+  });
+  for (const offset of [0, 1])
+    await transport({ url: tile(18, offset) }, new AbortController());
+  assert.ok(issues.every((issue) => issue === undefined));
+  await assert.rejects(transport({ url: tile(18, 2) }, new AbortController()), MapRequestError);
+  assert.deepEqual([...counts.values()], [2, 2, 1]);
+  assert.equal(issues.at(-1), 'unavailable');
   transport.dispose();
 });
 

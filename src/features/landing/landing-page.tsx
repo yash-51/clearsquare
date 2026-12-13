@@ -16,6 +16,7 @@ import {
   enquiryUrl,
   freePreviewUrl,
   launchOffer,
+  liveProjects,
   navigation,
   planIncludes,
   projectFeatures,
@@ -110,6 +111,53 @@ function BuyerMap() {
           </a>
         </figcaption>
       </figure>
+    </section>
+  );
+}
+
+function LiveProjects() {
+  return (
+    <section
+      className={s.liveProjects}
+      id="live-projects"
+      aria-labelledby="live-projects-heading"
+      data-analytics-section="live_projects"
+    >
+      <h2 id="live-projects-heading">Live projects</h2>
+      <ul className={s.projectCards}>
+        {liveProjects.map(({ name, location, href, thumbnail }) => (
+          <li key={href}>
+            <a className={s.projectCard} href={href} data-analytics-event="live_project_open">
+              <Image className={s.projectThumbnail} src={thumbnail} width={320} height={192}
+                alt="" loading="lazy" unoptimized />
+              <span className={s.projectCardCopy}>
+                <strong>{name}</strong>
+                <span>{location}</span>
+              </span>
+              <ArrowUpRight size={18} aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function BlogAndGuides() {
+  return (
+    <section className={s.blog} id="blog" aria-labelledby="blog-heading" data-analytics-section="blog">
+      <h2 id="blog-heading">Blog &amp; guides</h2>
+      <ul>
+        <li><Action href={CRYSTAL_CITY_DEMO_PATH} analyticsEvent="demo_walkthrough_open">
+          Crystal City project walkthrough
+        </Action></li>
+        <li><Action href={PDF_PLOT_MAP_GUIDE_PATH} analyticsEvent="pdf_guide_open">
+          How a PDF layout becomes a buyer map
+        </Action></li>
+        <li><a className={s.link} href={PLOT_MAPPING_COMPARISON_PATH}>
+          Compare plot mapping software <ArrowUpRight size={16} aria-hidden="true" />
+        </a></li>
+      </ul>
     </section>
   );
 }
@@ -246,16 +294,14 @@ function Footer() {
         </div>
         <nav aria-label="Footer navigation">
           <h2>Product</h2>
-          <a href={CRYSTAL_CITY_DEMO_PATH} data-analytics-event="demo_walkthrough_open">
-            Crystal City walkthrough
-          </a>
+          <a href="#live-projects">Live projects</a>
           <a href={PDF_PLOT_MAP_GUIDE_PATH} data-analytics-event="pdf_guide_open">
             PDF-to-map guide
           </a>
           <a href="#how-it-works">How it works</a>
           <a href="#sales">For sales teams</a>
           <a href={PLOT_LAYOUT_SOFTWARE_PATH}>Plot layout software</a>
-          <a href={PLOT_MAPPING_COMPARISON_PATH}>Compare plot mapping software</a>
+          <a href="#blog">Blog &amp; guides</a>
           <a href={LOCATIONS_PATH}>Locations</a>
         </nav>
         <nav aria-label="Getting started">
@@ -324,7 +370,7 @@ export function LandingPage() {
                 <Action primary href={freePreviewUrl} analyticsEvent="whatsapp_click">
                   Get your free preview
                 </Action>
-                <Action href={CRYSTAL_CITY_DEMO_PATH} analyticsEvent="demo_walkthrough_open">
+                <Action href={buyerMap} analyticsEvent="demo_open">
                   Explore demo project
                 </Action>
               </div>
@@ -353,6 +399,7 @@ export function LandingPage() {
               </ul>
             </div>
           </section>
+          <LiveProjects />
           <BuyerMap />
         </div>
         <ProjectDetails />
@@ -389,6 +436,7 @@ export function LandingPage() {
             ))}
           </div>
         </section>
+        <BlogAndGuides />
       </main>
       <Footer />
     </div>

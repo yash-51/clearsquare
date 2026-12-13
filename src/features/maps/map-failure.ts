@@ -13,7 +13,7 @@ export class MapRequestError extends Error {
   }
 }
 
-/** Only our minute-limit response permits an automatic retry. */
+/** Only the ClearSquare minute limit supplies a shared cooldown. */
 export function mapResponseError(response: Response): MapRequestError {
   const reason = response.headers.get('X-Map-Error');
   const seconds = Number(response.headers.get('Retry-After'));
