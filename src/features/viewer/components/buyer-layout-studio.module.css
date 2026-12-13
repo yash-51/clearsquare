@@ -34,7 +34,7 @@
 }
 .assets {
   top: 177px;
-  width: min(282px, calc(100vw - 32px));
+  width: min(310px, calc(100vw - 32px));
   max-height: calc(100dvh - 300px);
   overflow: auto;
   border-radius: 12px;
@@ -61,6 +61,53 @@
   margin: 10px 0 0;
   border: 0;
   padding: 0;
+}
+.assets p {
+  margin: 0;
+  line-height: 1.45;
+}
+.sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ffffff30;
+}
+.sections button[aria-pressed='true'] {
+  color: #211d16;
+  background: #d6b879;
+}
+.sections button,
+.assets .row button {
+  min-width: 0;
+}
+.grow {
+  min-width: 0;
+  flex: 1;
+}
+.grow input {
+  min-width: 0;
+  width: 100%;
+  padding: 0 8px;
+}
+.options summary {
+  cursor: pointer;
+}
+.options > :not(summary) {
+  margin-top: 8px;
+}
+.assetFooter {
+  position: sticky;
+  bottom: -12px;
+  display: grid;
+  gap: 6px;
+  margin: 10px -12px -12px;
+  padding: 8px 12px;
+  border-top: 1px solid #ffffff30;
+  background: #252b29;
+}
+.assetFooter small {
+  color: #d8ddd9;
 }
 .assets label {
   display: grid;
@@ -99,11 +146,16 @@
   background: #d6b879;
   color: #211d16;
 }
+.assets .assetDelete {
+  color: #ffcac2;
+  border-color: #f2827366;
+}
 .assetMarker {
-  width: 28px;
+  min-width: 28px;
   height: 28px;
+  padding: 0 4px;
   border: 2px solid #edf2ef;
-  border-radius: 50%;
+  border-radius: 14px;
   background: #27332d;
   color: white;
   cursor: grab;
@@ -116,12 +168,42 @@
   background: #d6b879;
   color: #211d16;
 }
+.treePick {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+.treePick::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid #e5ffe299;
+  border-radius: 50%;
+}
+.treePick:hover::after,
+.treePick[aria-pressed='true']::after,
+.treePick:focus-visible::after {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #ffda78;
+  background: #ffda784d;
+}
 @media (max-width: 600px) {
   .tools {
     top: 155px;
   }
   .assets {
-    top: 200px;
-    max-height: calc(100dvh - 285px);
+    top: auto;
+    bottom: 88px;
+    max-height: min(43dvh, 345px);
   }
 }

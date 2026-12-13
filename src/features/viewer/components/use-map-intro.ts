@@ -26,6 +26,7 @@ export function useMapIntro(
   mapRef: RefObject<MapRef | null>,
   enabled: boolean,
   getArrival: () => CameraOptions | undefined,
+  waitForSatellite = true,
 ) {
   const started = useRef(false);
   const cancel = useRef<(() => void) | null>(null);
@@ -55,11 +56,11 @@ export function useMapIntro(
     let finish: number | undefined;
     const loadedTiles = new Set<string>();
     const previewTileCount = map.getContainer().clientWidth < 650 ? 12 : 20;
-    const wait = window.setTimeout(() => {
+    const wait = waitForSatellite ? window.setTimeout(() => {
       if (loadedTiles.size || (map.getSource('satellite') && map.isSourceLoaded('satellite')))
         showPreview();
       else skip();
-    }, maximumTileWait);
+    }, maximumTileWait) : undefined;
 
     function onSourceData(event: MapEventType['sourcedata']) {
       if (event.sourceId !== 'satellite' || event.tile?.state !== 'loaded' || !event.coord) return;
@@ -104,10 +105,12 @@ export function useMapIntro(
 
     cancel.current = skip;
     map.on('movestart', onMove);
-    map.on('sourcedata', onSourceData);
-    map.on('idle', showPreview);
+    if (waitForSatellite) {
+      map.on('sourcedata', onSourceData);
+      map.on('idle', showPreview);
+    } else showPreview();
     return close;
-  }, [enabled, mapRef]);
+  }, [enabled, mapRef, waitForSatellite]);
 
   return { stage, skip: () => cancel.current?.() };
 }

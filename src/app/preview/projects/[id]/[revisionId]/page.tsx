@@ -39,6 +39,7 @@ export default async function PreviewPage({
         key={`${id}:${revisionId}:${Boolean(preview.sampleInventory)}`}
         data={preview}
         mapAccess={mapAccess}
+        previewIntro
       />
       {isPlatformAdmin && (
         <div className={studio.tools}>

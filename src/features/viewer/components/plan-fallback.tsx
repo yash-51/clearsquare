@@ -1,11 +1,11 @@
 import { useMemo, useRef } from 'react';
-import { createPlanArtwork } from '../plan-artwork';
-import { layoutRoadMarkings } from '../layout-linework';
+import { createPlanArtwork, createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
+import { layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
 import { createAmenityAssets } from '../amenity-assets';
 import { createSitePresentation, matchesCrystalCity } from '../site-presentation';
 import { shreeGaneshArtworkGuide } from '../shree-ganesh-artwork';
 import { placedAssetArtwork } from '../placed-asset-artwork';
-import { layoutAssetCatalog, type LayoutDecoration } from '../layout-decoration';
+import type { LayoutDecoration } from '../layout-decoration';
 import { planPalette as palette, type PlotStatusColors } from '../palette';
 import type { ViewerData } from '../model';
 import type { createPlanScene } from '../scene';
@@ -39,7 +39,8 @@ export function PlanFallback({
   onSelect: (id: string) => void;
   onAmenities?: () => void;
 }) {
-  const dragging = useRef<{ id: string; x: number; y: number } | null>(null);
+  const dragging = useRef<{ id: string; x: number; y: number; originX: number; originY: number } | null>(null);
+  const dragged = useRef(false);
   const drawing = assetSelection?.drawing;
   const artwork = useMemo(
     () =>
@@ -53,6 +54,13 @@ export function PlanFallback({
     [data, scene],
   );
   const site = useMemo(() => createSitePresentation(data, scene.toSvg), [data, scene]);
+  const treeEdits = decoration?.roadsideTreeEdits;
+  const vergePlanting = useMemo(() => treeEdits
+    ? createRoadsideArtwork(artwork.roadside, scene.toSvg, 0, treeEdits)
+    : artwork.vergePlanting, [artwork, scene.toSvg, treeEdits]);
+  const editorItems = assetSelection?.trees && landscaping
+    ? [...assetSelection.items, ...roadsideTreeMarkers(artwork.roadside, decoration)]
+    : assetSelection?.items;
   const lanes = useMemo(
     () => layoutRoadMarkings(artwork.lanes, decoration, scene.toSvg),
     [artwork.lanes, decoration, scene.toSvg],
@@ -96,9 +104,9 @@ export function PlanFallback({
               tabIndex={0}
               aria-label={`Plot ${p.label}`}
               aria-pressed={selected === p.id}
-              onClick={drawing ? undefined : () => onSelect(p.id)}
+              onClick={drawing || assetSelection?.trees ? undefined : () => onSelect(p.id)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (!drawing && !assetSelection?.trees && (e.key === 'Enter' || e.key === ' ')) {
                   e.preventDefault();
                   onSelect(p.id);
                 }
@@ -150,10 +158,11 @@ export function PlanFallback({
               key={i}
               points={f.geometry.coordinates.map((p) => p.join(',')).join(' ')}
               fill="none"
-              stroke={palette.roadMarking}
-              strokeWidth={2}
-              strokeDasharray="12 16"
-              opacity={0.6}
+              stroke={f.properties?.manual ? '#fff5da' : palette.roadMarking}
+              strokeWidth={f.properties?.manual ? 1.7 : 2}
+              strokeDasharray={f.properties?.manual ? '5 5' : '12 16'}
+              vectorEffect={f.properties?.manual ? 'non-scaling-stroke' : undefined}
+              opacity={f.properties?.manual ? 0.96 : 0.6}
             />
           ))}
           {landscaping &&
@@ -166,7 +175,7 @@ export function PlanFallback({
               />
             ))}
           {landscaping && decoration?.automaticTrees !== false &&
-            artwork.vergePlanting.trees.features.map((f, i) => (
+            vergePlanting.trees.features.map((f, i) => (
               <polygon
                 key={`roadside-${i}`}
                 points={f.geometry.coordinates[0].map((p) => p.join(',')).join(' ')}
@@ -203,7 +212,9 @@ export function PlanFallback({
                 fill={String(feature.properties?.color)}
               />
             ))}
-          {artwork.labels.map((label) => {
+          {layoutRoadLabels(artwork.labels, decoration, scene.toSvg).map((label) => {
+            const editLabel = label.manual && assetSelection?.onRoadLabelSelect;
+            const selectedLabel = editLabel && assetSelection.selectedId === label.id;
             const [a, b] = label.ends;
             let angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
             if (angle > 90) angle -= 180;
@@ -215,24 +226,29 @@ export function PlanFallback({
                 x={position[0]}
                 y={position[1]}
                 transform={`rotate(${label.kind === 'road' ? angle : 0} ${position[0]} ${position[1]})`}
-                role={label.kind === 'amenity' && onAmenities ? 'button' : undefined}
-                tabIndex={label.kind === 'amenity' && onAmenities ? 0 : undefined}
+                role={editLabel || (label.kind === 'amenity' && onAmenities) ? 'button' : undefined}
+                tabIndex={editLabel || (label.kind === 'amenity' && onAmenities) ? 0 : undefined}
                 aria-label={
-                  label.kind === 'amenity' ? 'View amenities and completion status' : undefined
+                  editLabel ? `Select road label ${label.text}` :
+                    label.kind === 'amenity' ? 'View amenities and completion status' : undefined
                 }
-                pointerEvents={label.kind === 'amenity' && onAmenities ? 'all' : 'none'}
-                onClick={label.kind === 'amenity' ? onAmenities : undefined}
+                aria-pressed={editLabel ? Boolean(selectedLabel) : undefined}
+                pointerEvents={editLabel || (label.kind === 'amenity' && onAmenities) ? 'all' : 'none'}
+                onClick={editLabel ? () => editLabel(label.id) : label.kind === 'amenity' ? onAmenities : undefined}
                 onKeyDown={(event) => {
-                  if (label.kind === 'amenity' && (event.key === 'Enter' || event.key === ' ')) {
+                  if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    onAmenities?.();
+                    if (editLabel) editLabel(label.id);
+                    if (label.kind === 'amenity') onAmenities?.();
                   }
                 }}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={scene.labelSize * (label.larger ? 1.2 : 1.1)}
+                fontSize={label.manual ? Math.min(scene.labelSize * 1.2,
+                  Math.hypot(b[0] - a[0], b[1] - a[1]) / (label.text.length * 0.75)) :
+                  scene.labelSize * (label.larger ? 1.2 : 1.1)}
                 fontWeight={600}
-                fill="#fff9e6"
+                fill={selectedLabel ? '#ffdc7d' : '#fff9e6'}
                 stroke={palette.road}
                 strokeWidth={3}
                 paintOrder="stroke"
@@ -242,35 +258,64 @@ export function PlanFallback({
             );
           })}
         </g>
-        {drawing && (
-          <g pointerEvents="none">
-            <polyline points={drawing.points.map((point) => scene.toSvg(point).join(',')).join(' ')}
-              fill="none" stroke="#f9d679" strokeWidth={3} vectorEffect="non-scaling-stroke" />
-            {drawing.points.map((point, index) => {
+        {(drawing || assetSelection?.highlights?.length) ? (
+          <g>
+            <polyline points={(drawing?.outline ?? drawing?.points ?? []).map((point) => scene.toSvg(point).join(',')).join(' ')}
+              fill="none" stroke="#f9d679" strokeWidth={3} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            {(drawing ? drawing.trees : assetSelection?.highlights)?.map((point, index) => {
               const [x, y] = scene.toSvg(point);
-              return <circle key={index} cx={x} cy={y} r={scene.labelSize / 3} fill="#f9d679" />;
+              return <circle key={index} cx={x} cy={y} r={scene.labelSize / 3} fill="#a4d793" pointerEvents="none" />;
+            })}
+            {drawing?.points.map((point, index) => {
+              const [x, y] = scene.toSvg(point);
+              if (!drawing.onMovePoint) {
+                return <circle key={index} cx={x} cy={y} r={scene.labelSize / 3} fill="#f9d679" pointerEvents="none" />;
+              }
+              return (
+                <circle key={index} cx={x} cy={y} r={scene.labelSize * 0.7}
+                  fill="#f9d679" stroke="#222825" strokeWidth={2} vectorEffect="non-scaling-stroke"
+                  style={{ cursor: 'grab', touchAction: 'none' }}
+                  aria-label={drawing.handles?.[index]}
+                  onClick={(event) => event.stopPropagation()}
+                  onPointerDown={(event) => {
+                    if (event.isPrimary && event.button === 0)
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={(event) => {
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
+                    if (!matrix) return;
+                    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+                    drawing.onMovePoint?.(index, [position.x, data.coordinates.yAxis === 'up' ? -position.y : position.y]);
+                  }}
+                />
+              );
             })}
           </g>
-        )}
-        {assetSelection && !drawing && decoration?.placed.map((asset, index) => {
-          const [x, y] = scene.toSvg([asset.x, asset.y]);
+        ) : null}
+        {assetSelection && !drawing && editorItems?.map((asset) => {
+          const [x, y] = scene.toSvg(asset.point);
           const radius = scene.labelSize * 0.9;
-          const selected = assetSelection.selectedId === asset.id;
+          const selected = assetSelection.selectedId === asset.id || assetSelection.selectedTreeIds?.includes(asset.id) === true;
+          const canMove = asset.draggable && assetSelection.onMoveEnd;
           return (
             <circle
               key={asset.id}
               cx={x}
               cy={y}
               r={radius}
-              fill={selected ? '#d6b879' : '#27332d'}
-              stroke="#edf2ef"
+              fill={selected ? '#d6b87988' : asset.tree ? 'transparent' : '#27332d'}
+              stroke={asset.tree && !selected ? '#e5ffe283' : '#edf2ef'}
               strokeWidth={radius * 0.16}
               role="button"
               tabIndex={0}
               aria-pressed={selected}
-              aria-label={`Select ${layoutAssetCatalog[asset.kind].toLowerCase()} ${index + 1}`}
-              style={{ cursor: assetSelection.onMove ? 'grab' : 'pointer', touchAction: 'none' }}
-              onClick={() => assetSelection.onSelect(asset.id)}
+              aria-label={asset.label}
+              style={{ cursor: canMove ? 'grab' : 'pointer', touchAction: 'none' }}
+              onClick={() => {
+                if (!dragged.current) assetSelection.onSelect(asset.id);
+                dragged.current = false;
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
@@ -278,23 +323,36 @@ export function PlanFallback({
                 }
               }}
               onPointerDown={(event) => {
+                dragged.current = false;
                 const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
-                if (!assetSelection.onMove || !matrix || event.button !== 0 || !event.isPrimary) return;
+                if (!canMove || !matrix || event.button !== 0 || !event.isPrimary) return;
                 const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-                dragging.current = { id: asset.id, x: x - point.x, y: y - point.y };
+                dragging.current = { id: asset.id, x: x - point.x, y: y - point.y,
+                  originX: event.clientX, originY: event.clientY };
                 event.currentTarget.setPointerCapture(event.pointerId);
-                assetSelection.onSelect(asset.id);
               }}
               onPointerMove={(event) => {
                 const drag = dragging.current;
                 const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
                 if (drag?.id !== asset.id || !matrix || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 3) return;
+                dragged.current = true;
                 const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
                 const svgY = point.y + drag.y;
                 assetSelection.onMove?.(asset.id, [
                   point.x + drag.x,
                   data.coordinates.yAxis === 'up' ? -svgY : svgY,
                 ]);
+              }}
+              onPointerUp={(event) => {
+                const drag = dragging.current;
+                const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
+                if (drag?.id !== asset.id || !matrix || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 3) return;
+                const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+                const svgY = point.y + drag.y;
+                assetSelection.onMoveEnd?.(asset.id, [point.x + drag.x,
+                  data.coordinates.yAxis === 'up' ? -svgY : svgY]);
               }}
               onLostPointerCapture={() => { dragging.current = null; }}
             />

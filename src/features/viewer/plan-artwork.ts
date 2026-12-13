@@ -3,7 +3,8 @@ import type { PreparedLayout } from '@/features/layouts/validation';
 import sahyadriPlanting from '@/fixtures/sahyadri-roadside-planting.json';
 import { polygonCentroid, type Point } from '@/lib/geometry';
 import { createAmenityGardens } from './amenity-artwork';
-import { addTree, createTreeArtwork } from './tree-artwork';
+import { addTree, createTreeArtwork, roadsideTreeId } from './tree-artwork';
+import type { LayoutDecoration } from './layout-decoration';
 import { insideRing, edgeDistance } from './landscape-geometry';
 import {
   markingInsideRoad,
@@ -68,7 +69,6 @@ export function createPlanArtwork(
 ) {
   const lanes: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
   const planting = createTreeArtwork();
-  const vergePlanting = createTreeArtwork();
   const labels: {
     id: string;
     text: string;
@@ -77,6 +77,7 @@ export function createPlanArtwork(
     rotation: number;
     ends: [Point, Point];
     larger?: boolean;
+    manual?: boolean;
   }[] = [];
   const treeCenters: { point: Point; radius: number; featureKey: string }[] = [];
   const curatedRoadside = matchesSahyadriRoads(features);
@@ -109,7 +110,15 @@ export function createPlanArtwork(
       Math.PI;
     if (rotation > 90) rotation -= 180;
     if (rotation < -90) rotation += 180;
-    labels.push({ id, text, kind, position: project(center), rotation, ends: [first, last], larger });
+    labels.push({
+      id,
+      text,
+      kind,
+      position: project(center),
+      rotation,
+      ends: [first, last],
+      larger,
+    });
   };
   for (const feature of features) {
     if (feature.kind === 'boundary') continue;
@@ -128,10 +137,15 @@ export function createPlanArtwork(
           return { start, end, length: Math.hypot(end[0] - start[0], end[1] - start[1]) };
         });
         const { start, end } = segments.reduce((a, b) => (a.length >= b.length ? a : b));
-        addLabel(feature.key, feature.label, 'road', start, end, [
-          (start[0] + end[0]) / 2,
-          (start[1] + end[1]) / 2,
-        ], true);
+        addLabel(
+          feature.key,
+          feature.label,
+          'road',
+          start,
+          end,
+          [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2],
+          true,
+        );
         continue;
       }
     }
@@ -161,14 +175,6 @@ export function createPlanArtwork(
         });
         if (obstacles) {
           for (const tree of treesAlongRows(guide.treeRows, obstacles, 5.65, 27)) {
-            addTree(
-              vergePlanting,
-              tree.point,
-              tree.radius,
-              roadside.length,
-              project,
-              metresPerUnit,
-            );
             roadside.push({ ...tree, featureKey: feature.key });
           }
         }
@@ -196,7 +202,6 @@ export function createPlanArtwork(
         roadside,
         Math.min(8, 40 - roadside.length),
       )) {
-        addTree(vergePlanting, tree.point, tree.radius, roadside.length, project, metresPerUnit);
         roadside.push({ ...tree, featureKey: feature.key });
       }
     }
@@ -263,8 +268,8 @@ export function createPlanArtwork(
     }
   }
   if (curatedRoadside) {
-    sahyadriPlanting.trees.forEach(([x, y, radius], index) => {
-      addTree(planting, [x, y], radius, index, project, metresPerUnit);
+    sahyadriPlanting.trees.forEach(([x, y, radius]) => {
+      roadside.push({ point: [x, y], radius, featureKey: 'site-verge' });
     });
   }
   return {
@@ -273,9 +278,44 @@ export function createPlanArtwork(
     labels,
     treeCenters,
     roadside,
-    vergePlanting,
+    vergePlanting: createRoadsideArtwork(roadside, project, metresPerUnit),
     gardens: createAmenityGardens(features, project),
   };
+}
+export function createRoadsideArtwork(
+  roadside: { point: Point; radius: number }[],
+  project: ProjectPoint,
+  metresPerUnit: number,
+  edits?: LayoutDecoration['roadsideTreeEdits'],
+) {
+  const artwork = createTreeArtwork();
+  roadside.forEach(({ point, radius }, index) => {
+    const scale = edits?.[index] ?? 1;
+    if (scale !== 0)
+      addTree(artwork, point, radius * scale, index, project, metresPerUnit, roadsideTreeId(index));
+  });
+  return artwork;
+}
+
+export function roadsideTreeMarkers(
+  roadside: { point: Point }[],
+  decoration: LayoutDecoration | undefined,
+) {
+  if (decoration?.automaticTrees === false) return [];
+  return roadside.flatMap(({ point }, index) =>
+    decoration?.roadsideTreeEdits?.[index] === 0
+      ? []
+      : [
+          {
+            id: roadsideTreeId(index),
+            point,
+            label: `Select roadside tree ${index + 1}`,
+            marker: '',
+            tree: true,
+            draggable: false,
+          },
+        ],
+  );
 }
 function centerLatitude(a: Point, b: Point) {
   return (((a[1] + b[1]) / 2) * Math.PI) / 180;

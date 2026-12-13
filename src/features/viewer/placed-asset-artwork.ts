@@ -23,7 +23,7 @@ export function placedAssetArtwork(
         asset.y + (x * Math.sin(angle) + y * Math.cos(angle)) * size * (yAxis === 'down' ? 1 : -1),
       ]);
     if (asset.kind === 'tree') {
-      addTree(planting, [asset.x, asset.y], 2 * size, index, project, metresPerUnit);
+      addTree(planting, [asset.x, asset.y], 2 * size, index, project, metresPerUnit, asset.id);
       continue;
     }
     if (asset.kind === 'gate') {

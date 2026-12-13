@@ -118,6 +118,7 @@ export default function BuyerMap({
     <>
       <ViewerMap
         {...props}
+        previewIntro={props.previewIntro && (!mapAccess || Boolean(preview && source.ready))}
         landscaping={landscaping}
         placementEdit={placementEdit}
         onPlacementPin={onPlacementPin}

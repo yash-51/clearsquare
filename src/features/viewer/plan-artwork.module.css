@@ -24,6 +24,20 @@
 .road.largerRoad {
   font-size: 12px;
 }
+.road.manualRoad {
+  background: #414b4e;
+  box-shadow: none;
+  font-weight: 700;
+  padding: 1px 4px;
+}
+.editableRoad {
+  border: 0;
+  cursor: pointer;
+}
+.editableRoad[aria-pressed='true'],
+.editableRoad:focus-visible {
+  outline: 1px solid #ffdc7d;
+}
 button.amenity {
   min-height: 44px;
   cursor: pointer;

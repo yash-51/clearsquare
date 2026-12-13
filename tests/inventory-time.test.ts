@@ -14,7 +14,8 @@ test('inventory time uses the project clock across midnight and noon', () => {
 
 test('server and browser host timezones cannot change the initial freshness text', () => {
   const moduleUrl = new URL('../src/features/viewer/inventory-time.ts', import.meta.url).href;
-  const script = `import { formatInventoryTime } from ${JSON.stringify(moduleUrl)};
+  const script = `import * as inventoryTime from ${JSON.stringify(moduleUrl)};
+    const { formatInventoryTime } = inventoryTime.default ?? inventoryTime;
     process.stdout.write(formatInventoryTime('2026-11-21T04:30:00Z'));`;
   for (const timeZone of ['UTC', 'Asia/Kolkata', 'America/Los_Angeles']) {
     assert.equal(

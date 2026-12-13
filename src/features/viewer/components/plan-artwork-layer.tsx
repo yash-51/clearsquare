@@ -16,6 +16,8 @@ export function PlanArtworkLayer({
   automaticTrees = true,
   perspective = false,
   onAmenities,
+  onRoadLabelSelect,
+  selectedRoadLabel,
   amenityHeaders = {},
 }: {
   artwork: ReturnType<typeof createPlanArtwork>;
@@ -27,6 +29,8 @@ export function PlanArtworkLayer({
   automaticTrees?: boolean;
   perspective?: boolean;
   onAmenities?: () => void;
+  onRoadLabelSelect?: (id: string) => void;
+  selectedRoadLabel?: string;
   amenityHeaders?: Record<string, Point>;
 }) {
   return (
@@ -35,6 +39,7 @@ export function PlanArtworkLayer({
         <Layer
           id={`${prefix}-lane-lines`}
           type="line"
+          filter={['!=', ['get', 'manual'], true]}
           paint={{
             'line-color': planPalette.roadMarking,
             'line-width': ['case', ['==', ['get', 'paired'], true], 1.5, 1],
@@ -47,6 +52,20 @@ export function PlanArtworkLayer({
             ],
           }}
         />
+        {artwork.lanes.features.some((line) => line.properties?.manual === true) && (
+          <Layer
+            id={`${prefix}-manual-lane-lines`}
+            type="line"
+            filter={['==', ['get', 'manual'], true]}
+            layout={{ 'line-join': 'round' }}
+            paint={{
+              'line-color': '#fff5da',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.55, 21, 2.25],
+              'line-dasharray': [2.8, 2.8],
+              'line-opacity': opacity * 0.96,
+            }}
+          />
+        )}
       </Source>
       {amenityLandscaping && (
         <>
@@ -85,7 +104,8 @@ export function PlanArtworkLayer({
             pitchAlignment={label.kind === 'road' ? 'map' : 'viewport'}
             anchor={label.kind === 'amenity' && perspective ? 'bottom' : 'center'}
             offset={label.kind === 'amenity' && perspective ? [0, -12] : undefined}
-            style={{ pointerEvents: label.kind === 'amenity' && onAmenities ? 'auto' : 'none' }}
+            style={{ pointerEvents: (label.kind === 'amenity' && onAmenities) ||
+              (label.manual && onRoadLabelSelect) ? 'auto' : 'none' }}
           >
             {label.kind === 'amenity' && onAmenities ? (
               <button
@@ -98,11 +118,19 @@ export function PlanArtworkLayer({
               >
                 Amenities <span aria-hidden="true">↗</span>
               </button>
+            ) : label.manual && onRoadLabelSelect ? (
+              <button type="button" className={`${styles.road} ${styles.manualRoad} ${styles.editableRoad}`}
+                aria-label={`Select road label ${label.text}`}
+                aria-pressed={selectedRoadLabel === label.id}
+                onClick={(event) => { event.stopPropagation(); onRoadLabelSelect(label.id); }}>
+                {label.text}
+              </button>
             ) : (
               <span
                 className={
                   label.kind === 'road'
-                    ? label.larger ? `${styles.road} ${styles.largerRoad}` : styles.road
+                    ? label.manual ? `${styles.road} ${styles.manualRoad}`
+                      : label.larger ? `${styles.road} ${styles.largerRoad}` : styles.road
                     : styles.amenity
                 }
                 title={label.text}

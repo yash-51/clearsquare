@@ -25,7 +25,7 @@ export const roadsideObstacles = (rings: Point[][]): Obstacle[] =>
     max: [Math.max(...ring.map(([x]) => x)), Math.max(...ring.map(([, y]) => y))],
   }));
 
-function fitsBetweenObstacles(p: Point, obstacles: Obstacle[], clearance: number) {
+export function fitsBetweenObstacles(p: Point, obstacles: Obstacle[], clearance: number) {
   return !obstacles.some(
     ({ ring, min, max }) =>
       p[0] >= min[0] - clearance &&

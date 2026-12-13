@@ -54,6 +54,7 @@ export default function BuyerViewer({
   placementEdit,
   onPlacementPin,
   assetSelection,
+  previewIntro = false,
 }: {
   data: ViewerData;
   mapAccess?: ViewerMapAccess | null;
@@ -63,6 +64,7 @@ export default function BuyerViewer({
   placementEdit?: ViewerMapProps['placementEdit'];
   onPlacementPin?: ViewerMapProps['onPlacementPin'];
   assetSelection?: ViewerMapProps['assetSelection'];
+  previewIntro?: boolean;
 }) {
   const live = useLiveInventory(initialData);
   const data = live.data;
@@ -284,6 +286,7 @@ export default function BuyerViewer({
         placementEdit={placementEdit}
         onPlacementPin={onPlacementPin}
         assetSelection={assetSelection}
+        previewIntro={previewIntro}
         phaseTwoAdjustment={phaseTwoAdjustment}
         mapAccess={mapAccess}
         bottomInset={190}
@@ -375,7 +378,7 @@ export default function BuyerViewer({
         live={live}
         sample={Boolean(data.sampleInventory)}
       />
-      {enquiryPrompt.visible && (
+      {enquiryPrompt.visible && !assetSelection && !placementEdit?.onMove && (
         <aside className={enquiryStyles.prompt} aria-label="Enquiry invitation">
           <button onClick={openContact}>Interested in a site visit? Enquire ↗</button>
           <button onClick={enquiryPrompt.dismiss} aria-label="Dismiss enquiry invitation">

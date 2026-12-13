@@ -1,6 +1,11 @@
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import type { Point } from '@/lib/geometry';
 
+const roadsidePrefix = 'roadside:';
+export const roadsideTreeId = (index: number) => `${roadsidePrefix}${index}`;
+export const roadsideTreeIndex = (id: string) =>
+  id.startsWith(roadsidePrefix) ? id.slice(roadsidePrefix.length) : undefined;
+
 export function canopy(center: Point, radius: number, variant: number, vertices = 32): Point[] {
   const ring = Array.from({ length: vertices }, (_, i): Point => {
     const angle = (i / vertices) * Math.PI * 2;
@@ -90,9 +95,12 @@ export function addTree(
   seed: number,
   project: (point: Point) => Point,
   metresPerUnit = 0,
+  editorId?: string,
 ) {
-  artwork.trees.features.push(...treeCrown(center, radius, seed, project));
-  if (metresPerUnit > 0) {
-    artwork.treeVolumes.features.push(...treeVolume(center, radius, seed, project, metresPerUnit));
-  }
+  const crown = treeCrown(center, radius, seed, project);
+  const volumes = metresPerUnit > 0 ? treeVolume(center, radius, seed, project, metresPerUnit) : [];
+  if (editorId)
+    for (const part of [...crown, ...volumes]) part.properties = { ...part.properties, editorId };
+  artwork.trees.features.push(...crown);
+  artwork.treeVolumes.features.push(...volumes);
 }

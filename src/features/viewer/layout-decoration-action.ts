@@ -1,17 +1,18 @@
-'use server';
+import 'server-only';
 
 import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
 import { requireProject } from '@/features/projects/access';
 import { layoutExtent } from '@/features/alignment/layout-extent';
 import { layoutDecorationSchema, type LayoutDecoration } from './layout-decoration';
 import { roadMarkingFits } from './layout-linework';
+import { markingInsideRoad } from './road-decoration';
 
 export async function saveLayoutDecoration(
   projectId: string,
   revisionId: string,
   expectedVersion: string | null,
   decoration: LayoutDecoration,
+  signal: AbortSignal,
 ): Promise<{ version: string } | { error: string }> {
   const input = z
     .object({
@@ -28,13 +29,22 @@ export async function saveLayoutDecoration(
     .select('local_features')
     .eq('project_id', context.project.id)
     .eq('id', revisionId)
+    .abortSignal(signal)
     .maybeSingle();
   if (revision.error || !revision.data) return { error: 'Could not load this layout revision.' };
-  const roads = revision.data.local_features.features
-    .filter(({ kind }) => kind === 'road')
-    .map(({ ring }) => ring);
-  if (input.data.decoration.roadMarkings?.some(({ points }) => !roadMarkingFits(points, roads)))
-    return { error: 'Keep each marking inside one road. Use separate markings for different roads.' };
+  const roads = revision.data.local_features.features.filter(({ kind }) => kind === 'road');
+  const roadRings = roads.map(({ ring }) => ring);
+  if (input.data.decoration.roadMarkings?.some(({ points }) => !roadMarkingFits(points, roadRings)))
+    return {
+      error: 'Keep each marking inside one road. Use separate markings for different roads.',
+    };
+  if (
+    input.data.decoration.roadLabels?.some(
+      ({ roadKey, points }) =>
+        !roads.some(({ key, ring }) => key === roadKey && markingInsideRoad(points, ring)),
+    )
+  )
+    return { error: 'Keep each road label inside the road it belongs to.' };
   const { minX, minY, width, height, longest } = layoutExtent(revision.data.local_features);
   const margin = longest * 0.15;
   if (
@@ -48,19 +58,45 @@ export async function saveLayoutDecoration(
   )
     return { error: 'Place assets on or near the layout.' };
 
-  const result = await context.supabase.rpc('save_layout_decoration', {
-    target_project: context.project.id,
-    target_revision: input.data.revisionId,
-    expected_version: input.data.expectedVersion,
-    layout_decoration: input.data.decoration,
-  });
-  if (result.error || !result.data)
+  const result = await context.supabase
+    .rpc('save_layout_decoration', {
+      target_project: context.project.id,
+      target_revision: input.data.revisionId,
+      expected_version: input.data.expectedVersion,
+      layout_decoration: input.data.decoration,
+    })
+    .abortSignal(signal);
+  if (signal.aborted || result.error?.code === '57014')
+    return { error: 'The save timed out. Your draft is still in this tab. Try saving again.' };
+  if (result.error?.code === '40001') {
+    // A retry can follow a completed save whose response never reached the browser.
+    const latest = await context.supabase
+      .from('layout_decorations')
+      .select('version,decoration')
+      .eq('revision_id', revisionId)
+      .abortSignal(signal)
+      .maybeSingle();
+    const existing = layoutDecorationSchema.safeParse(latest.data?.decoration);
+    if (
+      latest.data &&
+      existing.success &&
+      JSON.stringify(existing.data) === JSON.stringify(input.data.decoration)
+    )
+      return { version: latest.data.version };
+    return { error: 'This layout has a newer saved version. Your draft was kept in this tab.' };
+  }
+  if (
+    result.error?.code === 'PGRST202' ||
+    (result.error?.code === '22023' &&
+      ['Invalid asset layout', 'Invalid placed asset', 'Too many placed assets'].includes(
+        result.error.message,
+      ))
+  )
     return {
       error:
-        result.error?.code === '40001'
-          ? 'Someone saved new asset edits. Reload the buyer map before saving again.'
-          : 'Could not save the asset layout. Make sure the asset library migration is applied.',
+        'Supabase migration 043 is required to save these edits. Your draft was kept in this tab.',
     };
-  revalidatePath(`/preview/projects/${projectId}/${revisionId}`);
+  if (result.error || !result.data)
+    return { error: 'Could not save the asset layout. Your draft is still in this tab.' };
   return { version: result.data };
 }

@@ -7,7 +7,8 @@ import { Bookmark, Move } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ViewerData } from '../model';
 import { createPlanScene } from '../scene';
-import { drawingPreview, layoutRoadMarkings } from '../layout-linework';
+import { drawingPreview, layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
+import { createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 import { withSatelliteFocus } from '../satellite-focus';
@@ -37,7 +38,6 @@ import { PlacedAssetsLayer } from './placed-assets-layer';
 import { useMapIntro } from './use-map-intro';
 import introStyles from './map-intro.module.css';
 import type { LayoutDecoration } from '../layout-decoration';
-import { layoutAssetCatalog } from '../layout-decoration';
 import studioStyles from './buyer-layout-studio.module.css';
 
 maplibre.setWorkerUrl(
@@ -56,13 +56,27 @@ const mapStyle: StyleSpecification = {
 };
 export type ViewerMapProps = {
   data: ViewerData;
+  previewIntro?: boolean;
   decoration?: LayoutDecoration;
   onPlacementPin?: (point: Point) => void;
   assetSelection?: {
+    items: { id: string; point: Point; label: string; marker: string; tree?: boolean; draggable?: boolean }[];
     selectedId: string;
+    selectedTreeIds?: string[];
+    trees?: boolean;
+    onRoadLabelSelect?: (id: string) => void;
+    highlights?: Point[];
     onSelect: (id: string) => void;
     onMove?: (id: string, point: Point) => void;
-    drawing?: { points: Point[]; onPoint: (point: Point) => void };
+    onMoveEnd?: (id: string, point: Point) => void;
+    drawing?: {
+      points: Point[];
+      outline?: Point[];
+      trees?: Point[];
+      onPoint: (point: Point) => void;
+      onMovePoint?: (index: number, point: Point) => void;
+      handles?: string[];
+    };
   };
   placementEdit?: {
     transform: PlacementTransform;
@@ -98,6 +112,7 @@ export type ViewerMapProps = {
 };
 export default function ViewerMap({
   data,
+  previewIntro = false,
   decoration = data.layoutDecoration,
   assetSelection,
   onPlacementPin,
@@ -126,14 +141,26 @@ export default function ViewerMap({
   const geometry = useRef(data).current;
   const scene = useMemo(() => createPlanScene(geometry, placement), [geometry, placement]);
   const drawing = assetSelection?.drawing;
+  const treeEdits = decoration?.roadsideTreeEdits;
+  const vergePlanting = useMemo(() => treeEdits
+    ? createRoadsideArtwork(scene.artwork.roadside, scene.toDisplay, scene.metresPerUnit, treeEdits)
+    : scene.artwork.vergePlanting, [scene, treeEdits]);
+  const editorItems = assetSelection?.trees && landscaping
+    ? [...assetSelection.items, ...roadsideTreeMarkers(scene.artwork.roadside, decoration)]
+    : assetSelection?.items;
   const drawingData = useMemo(
-    () => drawing?.points.length ? drawingPreview(drawing.points, scene.toDisplay) : undefined,
-    [drawing?.points, scene.toDisplay],
+    () => drawing?.points.length || assetSelection?.highlights?.length
+      ? drawingPreview(drawing?.outline ?? drawing?.points ?? [], scene.toDisplay,
+        drawing ? drawing.trees : assetSelection?.highlights)
+      : undefined,
+    [drawing?.points, drawing?.outline, drawing?.trees, assetSelection?.highlights, scene.toDisplay],
   );
   const artwork = useMemo(() => ({
     ...scene.artwork,
+    vergePlanting,
     lanes: layoutRoadMarkings(scene.artwork.lanes, decoration, scene.toDisplay),
-  }), [scene, decoration]);
+    labels: layoutRoadLabels(scene.artwork.labels, decoration, scene.toDisplay),
+  }), [scene, decoration, vergePlanting]);
   const editingPlacement = Boolean(placementEdit?.onMove);
   const placementOpacity = placementEdit?.opacity ?? 1;
   const fittedEditorSite = useRef(false);
@@ -378,13 +405,13 @@ export default function ViewerMap({
     setReferenceLabels((previous) =>
       previous.join() === nextReferenceLabels.join() ? previous : nextReferenceLabels,
     );
-    const nextFeatures = [...scene.artwork.labels, ...(context?.phaseTwo.artwork.labels ?? [])]
+    const nextFeatures = [...artwork.labels, ...(context?.phaseTwo.artwork.labels ?? [])]
       .filter((label) => {
         const a = current.project(label.ends[0]),
           b = current.project(label.ends[1]);
         return (
           Math.hypot(a.x - b.x, a.y - b.y) >
-          (label.kind === 'amenity' ? 32 : Math.max(90, label.text.length * 7 + 20))
+          (label.kind === 'amenity' ? 32 : label.manual ? label.text.length * 7 + 12 : Math.max(90, label.text.length * 7 + 20))
         );
       })
       .map((label) => label.id);
@@ -436,14 +463,17 @@ export default function ViewerMap({
   const intro = useMapIntro(
     map,
     Boolean(
-      ready && !fallback && data.publication && placement && satellite?.visible &&
-      !satellite.expired && !selected && !showingNearby && !editingPlacement && !adjustment.enabled,
+      ready && !fallback &&
+      ((data.publication && placement && satellite?.visible && !satellite.expired) ||
+        (previewIntro && (!satellite || (satellite.visible && !satellite.expired)))) &&
+      !selected && !showingNearby && !editingPlacement && !adjustment.enabled,
     ),
     () => fittedView(
       !data.project.perspective_enabled
         ? overhead
         : savedContext ? crystalCityPerspective : standardPerspective,
     ),
+    Boolean(satellite?.visible),
   );
   const togglePerspective = () => {
     onExplore?.();
@@ -531,6 +561,16 @@ export default function ViewerMap({
               }
               if (drawing) {
                 drawing.onPoint(scene.fromDisplay([event.lngLat.lng, event.lngLat.lat]));
+                return;
+              }
+              if (assetSelection?.trees) {
+                const layers = [
+                  'placed-asset-trees-solid-volumes', 'buyer-art-roadside-trees-solid-volumes',
+                  'placed-asset-trees-crowns', 'buyer-art-roadside-trees-crowns',
+                ].filter((id) => event.target.getLayer(id));
+                const tree = layers.length && event.target.queryRenderedFeatures(event.point, { layers })
+                  .find(({ properties }) => properties.editorId && !properties.shadow);
+                if (tree) assetSelection.onSelect(tree.properties.editorId);
                 return;
               }
               const id = event.features?.[0]?.properties?.id;
@@ -636,26 +676,26 @@ export default function ViewerMap({
             {landscaping && placedArtwork && (
               <PlacedAssetsLayer artwork={placedArtwork} perspective={perspective} />
             )}
-            {assetSelection && !drawing && decoration?.placed.map((asset, i) => {
+            {assetSelection && !drawing && editorItems?.map((asset) => {
               let point: Point;
-              try { point = scene.toDisplay([asset.x, asset.y]); }
+              try { point = scene.toDisplay(asset.point); }
               catch { return null; }
               return (
-                <Marker key={asset.id} longitude={point[0]} latitude={point[1]} anchor="bottom"
-                  draggable={Boolean(assetSelection.onMove)}
-                  onDragStart={() => assetSelection.onSelect(asset.id)}
+                <Marker key={asset.id} longitude={point[0]} latitude={point[1]} anchor={asset.tree ? 'center' : 'bottom'}
+                  draggable={Boolean(asset.draggable && assetSelection.onMoveEnd)}
+                  onDragStart={asset.tree ? undefined : () => assetSelection.onSelect(asset.id)}
                   onDrag={({ lngLat }) =>
                     assetSelection.onMove?.(asset.id, scene.fromDisplay([lngLat.lng, lngLat.lat]))
                   }
                   onDragEnd={({ lngLat }) =>
-                    assetSelection.onMove?.(asset.id, scene.fromDisplay([lngLat.lng, lngLat.lat]))
+                    assetSelection.onMoveEnd?.(asset.id, scene.fromDisplay([lngLat.lng, lngLat.lat]))
                   }
                 >
-                  <button type="button" className={studioStyles.assetMarker}
-                    aria-pressed={assetSelection.selectedId === asset.id}
-                    aria-label={`Select ${layoutAssetCatalog[asset.kind].toLowerCase()} ${i + 1}`}
+                  <button type="button" className={asset.tree ? studioStyles.treePick : studioStyles.assetMarker}
+                    aria-pressed={assetSelection.selectedId === asset.id || assetSelection.selectedTreeIds?.includes(asset.id) === true}
+                    aria-label={asset.label}
                     onClick={(event) => { event.stopPropagation(); assetSelection.onSelect(asset.id); }}>
-                    {i + 1}
+                    {asset.marker}
                   </button>
                 </Marker>
               );
@@ -709,6 +749,8 @@ export default function ViewerMap({
               amenityLandscaping={landscaping && !scene.amenityAssets.assets.length}
               perspective={perspective}
               visibleLabels={featureLabels}
+              onRoadLabelSelect={assetSelection?.onRoadLabelSelect}
+              selectedRoadLabel={assetSelection?.selectedId}
               onAmenities={drawing ? undefined : onAmenities}
               amenityHeaders={scene.amenityAssets.headers}
             />
@@ -719,10 +761,24 @@ export default function ViewerMap({
                   paint={{ 'line-color': '#f9d679', 'line-width': 3 }} />
                 <Layer id="layout-drawing-points" type="circle"
                   filter={['==', ['geometry-type'], 'Point']}
-                  paint={{ 'circle-color': '#f9d679', 'circle-radius': 5,
+                  paint={{ 'circle-color': ['case', ['==', ['get', 'tree'], true], '#a4d793', '#f9d679'], 'circle-radius': 5,
                     'circle-stroke-color': '#222825', 'circle-stroke-width': 1 }} />
               </Source>
             )}
+            {drawing?.onMovePoint && drawing.points.map((point, index) => {
+              const [longitude, latitude] = scene.toDisplay(point);
+              return (
+                <Marker key={index} longitude={longitude} latitude={latitude} anchor="center" draggable
+                  onDrag={({ lngLat }) => drawing.onMovePoint?.(index, scene.fromDisplay([lngLat.lng, lngLat.lat]))}
+                  onDragEnd={({ lngLat }) => drawing.onMovePoint?.(index, scene.fromDisplay([lngLat.lng, lngLat.lat]))}>
+                  <button type="button" className={adjustmentStyles.handle}
+                    aria-label={drawing.handles?.[index]}
+                    onClick={(event) => event.stopPropagation()}>
+                    {index + 1}
+                  </button>
+                </Marker>
+              );
+            })}
             {landscaping && (
               <AmenityAssetsLayer
                 artwork={scene.amenityAssets}
@@ -748,11 +804,11 @@ export default function ViewerMap({
                     aria-label={`Plot ${p.label}`}
                     aria-pressed={selected === p.id}
                     onClick={(e) => {
-                      if (onPlacementPin || drawing) return;
+                      if (onPlacementPin || drawing || assetSelection?.trees) return;
                       e.stopPropagation();
                       onSelect(p.id);
                     }}
-                    style={onPlacementPin || drawing ? { pointerEvents: 'none' } : undefined}
+                    style={onPlacementPin || drawing || assetSelection?.trees ? { pointerEvents: 'none' } : undefined}
                   >
                     {saved.includes(p.id) && (
                       <Bookmark size={9} fill="currentColor" aria-hidden="true" />

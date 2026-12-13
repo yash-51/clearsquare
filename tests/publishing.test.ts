@@ -2,6 +2,32 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sameRequestOrigin } from '../src/features/publishing/request-origin';
 import { buyerShareUrl, buyerViewShareUrl } from '../src/features/publishing/buyer-share-url';
+import { publicSnapshotSchema } from '../src/features/publishing/model';
+import { layoutDecorationSchema } from '../src/features/viewer/layout-decoration';
+
+test('public editions retain supported decorations and tolerate incompatible optional artwork', () => {
+  const publishedDecoration = publicSnapshotSchema.shape.data.shape.layoutDecoration;
+  const decoration = {
+    automaticTrees: true,
+    roadsideTreeEdits: { 4: 0, 5: 1.5 },
+    roadLabels: [{
+      id: 'e31d1c9d-a1b5-4cce-aa5e-1f95b1f25826',
+      roadKey: 'internal-road',
+      text: '18 FT',
+      points: [[10, 10], [60, 10]],
+    }],
+    placed: [{
+      id: 'dd84e0c6-502f-4cbb-918c-ae679913792a',
+      treeRowId: 'b63a21a3-d8a7-4429-8b4b-45eb365c7f89',
+      kind: 'tree',
+      x: 25, y: 45, rotation: 0, scale: 1,
+    }],
+  };
+  const newer = { ...decoration, futureArtwork: [] };
+  assert.deepEqual(publishedDecoration.parse(newer), decoration);
+  assert.equal(layoutDecorationSchema.safeParse(newer).success, false);
+  assert.equal(publishedDecoration.parse({ ...decoration, placed: null }), undefined);
+});
 
 test('new buyer links and QR destinations use ClearSquare even when auth uses the old hostname', () => {
   const previous = { app: process.env.APP_URL, buyer: process.env.BUYER_SITE_URL };
