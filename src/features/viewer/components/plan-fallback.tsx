@@ -3,7 +3,7 @@ import { createPlanArtwork, createRoadsideArtwork, roadsideTreeMarkers } from '.
 import { layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
 import { createAmenityAssets } from '../amenity-assets';
 import { createSitePresentation, matchesCrystalCity } from '../site-presentation';
-import { shreeGaneshArtworkGuide } from '../shree-ganesh-artwork';
+import { shreeGaneshArtworkGuide, shreeGaneshRoadLabelDirections } from '../shree-ganesh-artwork';
 import { placedAssetArtwork } from '../placed-asset-artwork';
 import type { LayoutDecoration } from '../layout-decoration';
 import { planPalette as palette, type PlotStatusColors } from '../palette';
@@ -42,6 +42,7 @@ export function PlanFallback({
   const dragging = useRef<{ id: string; x: number; y: number; originX: number; originY: number } | null>(null);
   const dragged = useRef(false);
   const drawing = assetSelection?.drawing;
+  const reverseRoadLabels = shreeGaneshRoadLabelDirections(data, decoration?.roadLabels);
   const artwork = useMemo(
     () =>
       createPlanArtwork(
@@ -219,6 +220,7 @@ export function PlanFallback({
             let angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
             if (angle > 90) angle -= 180;
             if (angle < -90) angle += 180;
+            if (reverseRoadLabels?.has(label.id)) angle += 180;
             const position = facilities.headers[label.id] ?? label.position;
             return (
               <text
@@ -244,7 +246,7 @@ export function PlanFallback({
                 }}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={label.manual ? Math.min(scene.labelSize * 1.2,
+                fontSize={label.manual ? Math.min(scene.labelSize * (reverseRoadLabels ? 1.4 : 1.2),
                   Math.hypot(b[0] - a[0], b[1] - a[1]) / (label.text.length * 0.75)) :
                   scene.labelSize * (label.larger ? 1.2 : 1.1)}
                 fontWeight={600}

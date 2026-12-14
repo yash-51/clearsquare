@@ -14,6 +14,7 @@ import chrome from '../viewer-chrome.module.css';
 import { withSatelliteFocus } from '../satellite-focus';
 import { planPalette as palette, type PlotStatusColors } from '../palette';
 import { PlanArtworkLayer } from './plan-artwork-layer';
+import { shreeGaneshRoadLabelDirections } from '../shree-ganesh-artwork';
 import { AmenityAssetsLayer } from './amenity-assets-layer';
 import { SitePresentationLayer } from './site-presentation-layer';
 import { SiteContextLayer } from './site-context-layer';
@@ -749,6 +750,7 @@ export default function ViewerMap({
               amenityLandscaping={landscaping && !scene.amenityAssets.assets.length}
               perspective={perspective}
               visibleLabels={featureLabels}
+              reverseRoadLabels={shreeGaneshRoadLabelDirections(geometry, decoration?.roadLabels)}
               onRoadLabelSelect={assetSelection?.onRoadLabelSelect}
               selectedRoadLabel={assetSelection?.selectedId}
               onAmenities={drawing ? undefined : onAmenities}

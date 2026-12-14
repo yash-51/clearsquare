@@ -30,6 +30,9 @@
   font-weight: 700;
   padding: 1px 4px;
 }
+.road.emphasizedRoad {
+  font-size: 13px;
+}
 .editableRoad {
   border: 0;
   cursor: pointer;
@@ -54,5 +57,8 @@ button.amenity:focus-visible {
   }
   .road.largerRoad {
     font-size: 11px;
+  }
+  .road.emphasizedRoad {
+    font-size: 12px;
   }
 }

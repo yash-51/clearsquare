@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Point } from '@/lib/geometry';
-import { layoutDecorationSchema } from '@/features/viewer/layout-decoration';
+import { layoutDecorationSchema, type RoadLabel } from '@/features/viewer/layout-decoration';
+import type { ViewerData } from '@/features/viewer/model';
+import { shreeGaneshRoadLabelDirections } from '@/features/viewer/shree-ganesh-artwork';
 import { roadsideObstacles } from '@/features/viewer/road-decoration';
 import { createRoadsideArtwork, roadsideTreeMarkers } from '@/features/viewer/plan-artwork';
 import {
@@ -161,6 +163,34 @@ test('tree rows snap parallel to the nearby road and skip blocked or too-close p
       roadsideObstacles([horizontal]),
       2,
     ),
+    undefined,
+  );
+});
+
+test('Shree Ganesh branch, entrance and crossroad labels face their intended direction', () => {
+  const project = {
+    id: 'a43b667d-4666-43bc-9668-7953d6f709c3',
+  } as ViewerData['project'];
+  const revision = {
+    id: '2726fdcc-057b-4268-8370-974dfcab3937',
+  } as ViewerData['revision'];
+  const label = (id: string, text: string, x: number, y: number): RoadLabel => ({
+    id,
+    text,
+    roadKey: 'road-2',
+    points: [[x, y], [x + 2, y + 2]],
+  });
+  const labels = [
+    label('left', '18 FT', 15, 40),
+    label('inside', '20 FT', 90, 60),
+    label('branch', '16 FT', 10, 15),
+    label('entry', '20 FT', 90, 90),
+    label('right', '18 FT', 80, 40),
+  ];
+  const directions = shreeGaneshRoadLabelDirections({ project, revision }, labels);
+  assert.deepEqual(directions, new Set(['branch', 'right', 'entry']));
+  assert.equal(
+    shreeGaneshRoadLabelDirections({ project, revision: { ...revision, id: 'old' } }, labels),
     undefined,
   );
 });

@@ -1,5 +1,6 @@
 import type { Point } from '@/lib/geometry';
 import type { ViewerData } from './model';
+import type { RoadLabel } from './layout-decoration';
 
 export type PlanArtworkGuide = {
   roadKey: string;
@@ -106,4 +107,30 @@ export function shreeGaneshArtworkGuide(data: ViewerData): PlanArtworkGuide | un
       { start: [743, 204], end: [759, 494] },
     ],
   };
+}
+
+// The current Shree Ganesh layout reads from the approach towards the plots.
+export function shreeGaneshRoadLabelDirections(
+  data: Pick<ViewerData, 'project' | 'revision'>,
+  roadLabels: RoadLabel[] = [],
+): ReadonlySet<string> | undefined {
+  if (
+    data.project.id !== 'a43b667d-4666-43bc-9668-7953d6f709c3' ||
+    data.revision.id !== '2726fdcc-057b-4268-8370-974dfcab3937'
+  ) {
+    return;
+  }
+
+  const centre = ({ points: [a, b] }: RoadLabel, axis: 0 | 1) => (a[axis] + b[axis]) / 2;
+  const reversed = new Set(roadLabels.filter(({ text }) => text === '16 FT').map(({ id }) => id));
+  const crossroad = roadLabels
+    .filter(({ text }) => text === '18 FT')
+    .sort((a, b) => centre(b, 0) - centre(a, 0));
+  const approach = roadLabels
+    .filter(({ text }) => text === '20 FT')
+    .sort((a, b) => centre(b, 1) - centre(a, 1));
+
+  if (crossroad.length > 1) reversed.add(crossroad[0].id);
+  if (approach[0]) reversed.add(approach[0].id);
+  return reversed;
 }

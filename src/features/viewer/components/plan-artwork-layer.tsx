@@ -17,6 +17,7 @@ export function PlanArtworkLayer({
   perspective = false,
   onAmenities,
   onRoadLabelSelect,
+  reverseRoadLabels,
   selectedRoadLabel,
   amenityHeaders = {},
 }: {
@@ -30,9 +31,13 @@ export function PlanArtworkLayer({
   perspective?: boolean;
   onAmenities?: () => void;
   onRoadLabelSelect?: (id: string) => void;
+  reverseRoadLabels?: ReadonlySet<string>;
   selectedRoadLabel?: string;
   amenityHeaders?: Record<string, Point>;
 }) {
+  const manualRoadStyle = reverseRoadLabels
+    ? `${styles.road} ${styles.manualRoad} ${styles.emphasizedRoad}`
+    : `${styles.road} ${styles.manualRoad}`;
   return (
     <>
       <Source id={`${prefix}-lanes`} type="geojson" data={artwork.lanes}>
@@ -99,7 +104,11 @@ export function PlanArtworkLayer({
             key={label.id}
             longitude={(amenityHeaders[label.id] ?? label.position)[0]}
             latitude={(amenityHeaders[label.id] ?? label.position)[1]}
-            rotation={label.kind === 'road' ? label.rotation : 0}
+            rotation={
+              label.kind === 'road'
+                ? label.rotation + (reverseRoadLabels?.has(label.id) ? 180 : 0)
+                : 0
+            }
             rotationAlignment={label.kind === 'road' ? 'map' : 'viewport'}
             pitchAlignment={label.kind === 'road' ? 'map' : 'viewport'}
             anchor={label.kind === 'amenity' && perspective ? 'bottom' : 'center'}
@@ -119,7 +128,7 @@ export function PlanArtworkLayer({
                 Amenities <span aria-hidden="true">↗</span>
               </button>
             ) : label.manual && onRoadLabelSelect ? (
-              <button type="button" className={`${styles.road} ${styles.manualRoad} ${styles.editableRoad}`}
+              <button type="button" className={`${manualRoadStyle} ${styles.editableRoad}`}
                 aria-label={`Select road label ${label.text}`}
                 aria-pressed={selectedRoadLabel === label.id}
                 onClick={(event) => { event.stopPropagation(); onRoadLabelSelect(label.id); }}>
@@ -129,7 +138,7 @@ export function PlanArtworkLayer({
               <span
                 className={
                   label.kind === 'road'
-                    ? label.manual ? `${styles.road} ${styles.manualRoad}`
+                    ? label.manual ? manualRoadStyle
                       : label.larger ? `${styles.road} ${styles.largerRoad}` : styles.road
                     : styles.amenity
                 }
