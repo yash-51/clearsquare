@@ -1,5 +1,6 @@
 import { Bookmark, MessageCircle } from 'lucide-react';
-import { areaLabels, areaText, type AreaUnit, type ViewerPlot } from '../model';
+import { areaLabels, areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
+import { roadShareAreaLabel } from '../project-plot-areas';
 import { inventoryLabels, inventoryTime } from '@/features/inventory/model';
 import styles from '../viewer.module.css';
 
@@ -7,6 +8,7 @@ export function PlotDetails({
   plot,
   sampleInventory = false,
   unit,
+  netAreaSqFt,
   saved,
   outsideFilter,
   onSave,
@@ -14,7 +16,8 @@ export function PlotDetails({
 }: {
   plot: ViewerPlot;
   sampleInventory?: boolean;
-  unit: AreaUnit;
+  unit: DisplayAreaUnit;
+  netAreaSqFt?: number;
   saved: boolean;
   outsideFilter: boolean;
   onSave: () => void;
@@ -24,7 +27,7 @@ export function PlotDetails({
     <>
       <div className={styles.plotMetrics}>
         <div>
-          <small>Source area</small>
+          <small>{unit === 'are' ? roadShareAreaLabel : 'Source area'}</small>
           <strong>{areaText(plot, unit)}</strong>
         </div>
         <div>
@@ -36,10 +39,16 @@ export function PlotDetails({
         <dt>Dimensions from the plan</dt>
         <dd>{plot.sourceDimensions || 'Dimensions unavailable'}</dd>
       </dl>
+      {netAreaSqFt !== undefined && (
+        <dl className={styles.plotDimensions}>
+          <dt>Plot area excluding road</dt>
+          <dd>{new Intl.NumberFormat('en-IN').format(netAreaSqFt)} sq ft</dd>
+        </dl>
+      )}
       <div className={styles.about}>
         <p>{plot.askingPrice ?? 'Price on request'}</p>
         <p>{plot.note || 'Additional plot details have not been supplied.'}</p>
-        {plot.sourceUnit !== unit && (
+        {unit !== 'are' && plot.sourceUnit !== unit && (
           <small>
             Converted from {plot.sourceArea} {areaLabels[plot.sourceUnit]} in the source plan.
           </small>

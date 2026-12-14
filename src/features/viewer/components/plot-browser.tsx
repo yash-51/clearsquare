@@ -5,13 +5,14 @@ import {
   type InventoryStatus,
 } from '@/features/inventory/model';
 import type { PlotStatusColors } from '../palette';
-import { areaLabels, areaText, type AreaUnit, type ViewerPlot } from '../model';
+import { areaLabels, areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
+import { roadShareAreaLabel } from '../project-plot-areas';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 
 type Props = {
   mode: 'search' | 'filters';
-  unit: AreaUnit;
+  unit: DisplayAreaUnit;
   filtered: ViewerPlot[];
   query: string;
   min: string;
@@ -87,6 +88,7 @@ export function PlotBrowser({
             />{' '}
             Shortlisted only
           </label>
+          {unit === 'are' && <p className={styles.muted}>{roadShareAreaLabel}</p>}
           {invalidRange ? (
             <p role="alert">Check the area range in Filters.</p>
           ) : filtered.length ? (
@@ -138,7 +140,9 @@ export function PlotBrowser({
               </button>
             ))}
           </fieldset>
-          <p className={styles.muted}>Area in {areaLabels[unit]}</p>
+          <p className={styles.muted}>
+            {unit === 'are' ? roadShareAreaLabel : 'Area'} in {areaLabels[unit]}
+          </p>
           <div className={styles.range}>
             <label className={styles.field}>
               Minimum area

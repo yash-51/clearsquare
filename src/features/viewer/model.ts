@@ -14,6 +14,7 @@ import type { PreparedLayout } from '@/features/layouts/validation';
 import type { LayoutDecoration } from './layout-decoration';
 
 export type AreaUnit = Project['area_unit'];
+export type DisplayAreaUnit = AreaUnit | 'are';
 export type ViewerPlot = {
   id: string;
   label: string;
@@ -204,20 +205,33 @@ export function buildViewerData(
       })),
   };
 }
-const squareMetres: Record<AreaUnit, number> = { sq_ft: 0.09290304, sq_yd: 0.83612736, sq_m: 1 };
-export const areaLabels: Record<AreaUnit, string> = { sq_ft: 'sq ft', sq_yd: 'sq yd', sq_m: 'm²' };
-export function areaIn(plot: ViewerPlot, unit: AreaUnit) {
+const squareMetres: Record<DisplayAreaUnit, number> = {
+  sq_ft: 0.09290304,
+  sq_yd: 0.83612736,
+  sq_m: 1,
+  are: 100,
+};
+export const areaLabels: Record<DisplayAreaUnit, string> = {
+  sq_ft: 'sq ft',
+  sq_yd: 'sq yd',
+  sq_m: 'm²',
+  are: 'R',
+};
+export function areaIn(plot: ViewerPlot, unit: DisplayAreaUnit) {
   if (plot.sourceArea === null) return null;
   if (plot.sourceUnit === unit) return plot.sourceArea;
   return Number(
     ((plot.sourceArea * squareMetres[plot.sourceUnit]) / squareMetres[unit]).toPrecision(14),
   );
 }
-export function areaText(plot: ViewerPlot, unit: AreaUnit) {
+export function areaText(plot: ViewerPlot, unit: DisplayAreaUnit) {
   const value = areaIn(plot, unit);
   return value === null
     ? 'Area not supplied'
-    : `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value)} ${areaLabels[unit]}`;
+    : `${new Intl.NumberFormat('en-IN', {
+        minimumFractionDigits: unit === 'are' ? 2 : 0,
+        maximumFractionDigits: 2,
+      }).format(value)} ${areaLabels[unit]}`;
 }
 export function validAreaRange(min: string, max: string) {
   return (
@@ -232,7 +246,7 @@ export function matchingPlots(
   max: string,
   savedOnly: boolean,
   saved: string[],
-  unit: AreaUnit,
+  unit: DisplayAreaUnit,
   statuses: import('@/features/inventory/model').InventoryStatus[] = [],
 ) {
   if (!validAreaRange(min, max)) return [];

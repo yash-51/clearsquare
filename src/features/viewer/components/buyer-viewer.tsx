@@ -13,6 +13,7 @@ import { BrandLogo } from '@/components/brand-logo';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/public-site';
 import { freePreviewUrl } from '@/features/landing/content';
 import type { ViewerData } from '../model';
+import { confirmedNetAreaSqFt, projectDisplayAreaUnit } from '../project-plot-areas';
 import type { ViewerMapAccess } from '../map-access';
 import { ProjectInformation } from './project-information';
 import { PlotDetails } from './plot-details';
@@ -69,6 +70,7 @@ export default function BuyerViewer({
   const live = useLiveInventory(initialData);
   const data = live.data;
   const { project, plots } = data;
+  const displayAreaUnit = projectDisplayAreaUnit(data);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [storageReady, setStorageReady] = useState(false);
@@ -122,8 +124,8 @@ export default function BuyerViewer({
   const storageKey = `apexplot:shortlist:${project.id}`;
   const selected = plots.find((p) => p.id === selectedId) ?? null;
   const filtered = useMemo(
-    () => matchingPlots(plots, query, min, max, savedOnly, saved, project.area_unit, statuses),
-    [plots, query, min, max, savedOnly, saved, project.area_unit, statuses],
+    () => matchingPlots(plots, query, min, max, savedOnly, saved, displayAreaUnit, statuses),
+    [plots, query, min, max, savedOnly, saved, displayAreaUnit, statuses],
   );
   const isFiltering = Boolean(query.trim() || min || max || savedOnly || statuses.length);
   const invalidRange = !validAreaRange(min, max);
@@ -306,7 +308,7 @@ export default function BuyerViewer({
           !overlay && showPlotCard && selected ? (
             <PlotCard
               plot={selected}
-              unit={project.area_unit}
+              unit={displayAreaUnit}
               saved={saved.includes(selected.id)}
               onSave={() => toggleSaved(selected.id)}
               onClose={() => setShowPlotCard(false)}
@@ -460,7 +462,7 @@ export default function BuyerViewer({
           {(overlay === 'search' || overlay === 'filters') && (
             <PlotBrowser
               mode={overlay}
-              unit={project.area_unit}
+              unit={displayAreaUnit}
               filtered={filtered}
               query={query}
               min={min}
@@ -502,7 +504,8 @@ export default function BuyerViewer({
             <PlotDetails
               plot={selected}
               sampleInventory={Boolean(data.sampleInventory)}
-              unit={project.area_unit}
+              unit={displayAreaUnit}
+              netAreaSqFt={confirmedNetAreaSqFt(data, selected)}
               saved={saved.includes(selected.id)}
               outsideFilter={isFiltering && !filtered.some((p) => p.id === selected.id)}
               onSave={() => toggleSaved(selected.id)}

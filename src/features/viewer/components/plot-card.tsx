@@ -1,6 +1,7 @@
 import { ArrowUpRight, Bookmark, Ruler, X } from 'lucide-react';
 import { inventoryLabels } from '@/features/inventory/model';
-import { areaText, type AreaUnit, type ViewerPlot } from '../model';
+import { areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
+import { roadShareAreaLabel } from '../project-plot-areas';
 import styles from '../plot-card.module.css';
 
 export function PlotCard({
@@ -12,7 +13,7 @@ export function PlotCard({
   onDetails,
 }: {
   plot: ViewerPlot;
-  unit: AreaUnit;
+  unit: DisplayAreaUnit;
   saved: boolean;
   onSave: () => void;
   onClose: () => void;
@@ -32,6 +33,7 @@ export function PlotCard({
       </header>
       <span className={styles.status}>{inventoryLabels[plot.status]}</span>
       <p>{areaText(plot, unit)}</p>
+      {unit === 'are' && plot.sourceArea != null && <small>{roadShareAreaLabel}</small>}
       {plot.sourceDimensions && (
         <div className={styles.dimensions}>
           <Ruler size={14} aria-hidden="true" />

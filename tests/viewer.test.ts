@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {
   buildViewerData,
   areaIn,
+  areaText,
   matchingPlots,
   contactLinks,
   siteGoogleMapsUrl,
   type ViewerData,
 } from '../src/features/viewer/model';
+import { confirmedNetAreaSqFt, projectDisplayAreaUnit } from '../src/features/viewer/project-plot-areas';
 import { createPlanScene } from '../src/features/viewer/scene';
 import { createPlanArtwork, insideRing } from '../src/features/viewer/plan-artwork';
 import { placeLayout } from '../src/features/alignment/visual-model';
@@ -672,4 +674,33 @@ test('saved availability or pricing always wins over an old sample preview link'
     assert.equal(previewInventory(saved, 'development', true), saved);
     assert.equal(previewInventory(saved, 'development', true).sampleInventory, undefined);
   }
+});
+test('Shree Ganesh plan area keeps the road share separate from confirmed net area', () => {
+  const baseline = data();
+  const project = {
+    ...baseline.project,
+    id: 'a43b667d-4666-43bc-9668-7953d6f709c3',
+  };
+  const revision = {
+    ...baseline.revision,
+    id: '2726fdcc-057b-4268-8370-974dfcab3937',
+  };
+  const context = { project, revision };
+  const plot = { ...baseline.plots[0], label: '01', sourceArea: 150, sourceUnit: 'sq_m' as const };
+  const next = { ...plot, label: '02', sourceArea: 100 };
+  const unit = projectDisplayAreaUnit(context);
+
+  assert.equal(areaText(plot, unit), '1.50 R');
+  assert.equal(areaText(next, unit), '1.00 R');
+  assert.equal(areaText({ ...plot, sourceArea: null }, unit), 'Area not supplied');
+  assert.deepEqual(
+    matchingPlots([plot, { ...next, id: '02' }], '', '1.2', '1.6', false, [], unit)
+      .map(({ label }) => label),
+    ['01'],
+  );
+  assert.equal(confirmedNetAreaSqFt(context, plot), 1344);
+  assert.equal(confirmedNetAreaSqFt(context, next), undefined);
+  assert.equal(confirmedNetAreaSqFt(context, { ...plot, sourceArea: null }), undefined);
+  assert.equal(projectDisplayAreaUnit({ ...context, revision: baseline.revision }), project.area_unit);
+  assert.equal(projectDisplayAreaUnit({ ...context, project: baseline.project }), baseline.project.area_unit);
 });
