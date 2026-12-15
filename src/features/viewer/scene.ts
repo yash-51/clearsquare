@@ -7,7 +7,7 @@ import {
   createLayoutUnprojection,
   type PlacementTransform,
 } from '@/features/alignment/visual-model';
-import { createPlanArtwork } from './plan-artwork';
+import { createPlanArtwork, sahyadriApproachRoadKey } from './plan-artwork';
 import { createSitePresentation, matchesCrystalCity } from './site-presentation';
 import { createAmenityAssets } from './amenity-assets';
 import { shreeGaneshArtworkGuide } from './shree-ganesh-artwork';
@@ -95,7 +95,21 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
   });
   const featureData = (kind: string) =>
     collection(data.features.filter((f) => f.kind === kind).map((f) => ({ ...f, id: f.key })));
-  const projected = points.map(toDisplay);
+  // Keep the full approach in the projection, but frame the subdivision itself.
+  const planFeatures = data.features.filter(
+    ({ key, kind }) => kind !== 'road' || key !== sahyadriApproachRoadKey,
+  );
+  const framePoints = planFeatures.length === data.features.length
+    ? points
+    : [...data.plots, ...planFeatures].flatMap(({ ring }) => ring);
+  const frameXs = framePoints.map(([x]) => x);
+  const frameYs = framePoints.map(([, y]) => y);
+  const frameMinX = Math.min(...frameXs);
+  const frameMinY = Math.min(...frameYs);
+  const frameMaxY = Math.max(...frameYs);
+  const frameWidth = Math.max(1, Math.max(...frameXs) - frameMinX);
+  const frameHeight = Math.max(1, frameMaxY - frameMinY);
+  const projected = framePoints.map(toDisplay);
   const sw: Point = [
     Math.min(...projected.map((p) => p[0])),
     Math.min(...projected.map((p) => p[1])),
@@ -122,8 +136,8 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
     amenityAssets: createAmenityAssets(data, toDisplay, metresPerUnit),
     site: createSitePresentation(data, toDisplay, metresPerUnit),
     bounds: [sw, ne] as [Point, Point],
-    svgViewBox: `${minX - width * 0.06} ${(data.coordinates.yAxis === 'up' ? -maxY : minY) - height * 0.06} ${width * 1.12} ${height * 1.12}`,
-    labelSize: Math.max(width, height) / 85,
+    svgViewBox: `${frameMinX - frameWidth * 0.06} ${(data.coordinates.yAxis === 'up' ? -frameMaxY : frameMinY) - frameHeight * 0.06} ${frameWidth * 1.12} ${frameHeight * 1.12}`,
+    labelSize: Math.max(frameWidth, frameHeight) / 85,
     labels: data.plots.map((p) => ({
       id: p.id,
       label: p.label,

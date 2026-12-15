@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import type { MapRef } from 'react-map-gl/maplibre';
 import type { CameraOptions, MapEventType } from 'maplibre-gl';
+import { isMobilePortrait } from '../viewport';
 
 const openingZoomOffset = 0.55;
 const maximumTileWait = 2300;
@@ -9,16 +10,16 @@ const titleHold = 1050;
 const travelTime = 1450;
 
 export function openingZoomFor(arrivalZoom: number, minimumZoom: number, mobile: boolean) {
-  const minimumVisibleZoom = mobile ? 0.14 : 0.25;
+  if (mobile) {
+    const rasterZoomFloor = Math.min(arrivalZoom, Math.round(arrivalZoom) - 0.49);
+    return Math.max(minimumZoom, arrivalZoom - 0.64, rasterZoomFloor);
+  }
   // MapLibre rounds raster zoom for the satellite source's power-of-two tiles.
   // Keep the opening camera within the same raster level as the landing camera.
-  const rasterZoomFloor = Math.round(arrivalZoom) - (mobile ? 0.35 : 0.48);
+  const rasterZoomFloor = Math.round(arrivalZoom) - 0.48;
   return Math.max(
     minimumZoom,
-    Math.min(
-      arrivalZoom - minimumVisibleZoom,
-      Math.max(arrivalZoom - openingZoomOffset, rasterZoomFloor),
-    ),
+    Math.min(arrivalZoom - 0.25, Math.max(arrivalZoom - openingZoomOffset, rasterZoomFloor)),
   );
 }
 
@@ -35,20 +36,25 @@ export function useMapIntro(
 
   useEffect(() => {
     const map = mapRef.current?.getMap();
-    if (
-      !enabled ||
-      !map ||
-      started.current ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
+    if (!enabled || !map || started.current) return;
     const arrival = arrivalCamera();
     if (!arrival || arrival.zoom === undefined) return;
-    const mobile = map.getContainer().clientWidth < 650;
+    const { clientWidth, clientHeight } = map.getContainer();
+    const mobile = isMobilePortrait(clientWidth, clientHeight);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (mobile) {
+        started.current = true;
+        map.jumpTo(arrival);
+      }
+      return;
+    }
     const openingZoom = openingZoomFor(arrival.zoom, map.getMinZoom(), mobile);
-    if (arrival.zoom - openingZoom < 0.1) return;
+    const arrivalPitch = arrival.pitch ?? 0;
+    // Keep a visible camera move even when the landing zoom is near a raster level boundary.
+    const openingPitch = mobile ? Math.max(0, arrivalPitch - 10) : arrivalPitch;
+    if (arrival.zoom - openingZoom < 0.1 && openingPitch === arrivalPitch) return;
     started.current = true;
-    map.jumpTo({ ...arrival, zoom: openingZoom });
+    map.jumpTo({ ...arrival, zoom: openingZoom, pitch: openingPitch });
     setStage('preview');
 
     let title: number | undefined;
@@ -56,11 +62,13 @@ export function useMapIntro(
     let finish: number | undefined;
     const loadedTiles = new Set<string>();
     const previewTileCount = map.getContainer().clientWidth < 650 ? 12 : 20;
-    const wait = waitForSatellite ? window.setTimeout(() => {
-      if (loadedTiles.size || (map.getSource('satellite') && map.isSourceLoaded('satellite')))
-        showPreview();
-      else skip();
-    }, maximumTileWait) : undefined;
+    const wait = waitForSatellite
+      ? window.setTimeout(() => {
+          if (loadedTiles.size || (map.getSource('satellite') && map.isSourceLoaded('satellite')))
+            showPreview();
+          else skip();
+        }, maximumTileWait)
+      : undefined;
 
     function onSourceData(event: MapEventType['sourcedata']) {
       if (event.sourceId !== 'satellite' || event.tile?.state !== 'loaded' || !event.coord) return;

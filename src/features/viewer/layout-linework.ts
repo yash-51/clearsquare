@@ -8,7 +8,7 @@ import {
   roadLanes,
   type roadsideObstacles,
 } from './road-decoration';
-import type { createPlanArtwork } from './plan-artwork';
+import { sahyadriApproachRoadKey, type createPlanArtwork } from './plan-artwork';
 
 type Road = { key: string; ring: Point[] };
 export const lineMidpoint = ([a, b]: [Point, Point]): Point => [
@@ -128,6 +128,7 @@ export function layoutRoadLabels(
         kind: 'road',
         manual: true,
         larger: true,
+        approachWidth: roadKey === sahyadriApproachRoadKey && text === '33 FT',
         rotation,
         position: project(lineMidpoint(points)),
         ends: [a, b] as [Point, Point],

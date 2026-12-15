@@ -128,7 +128,7 @@ export function PlanArtworkLayer({
                 Amenities <span aria-hidden="true">↗</span>
               </button>
             ) : label.manual && onRoadLabelSelect ? (
-              <button type="button" className={`${manualRoadStyle} ${styles.editableRoad}`}
+              <button type="button" className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad}`}
                 aria-label={`Select road label ${label.text}`}
                 aria-pressed={selectedRoadLabel === label.id}
                 onClick={(event) => { event.stopPropagation(); onRoadLabelSelect(label.id); }}>
@@ -138,7 +138,7 @@ export function PlanArtworkLayer({
               <span
                 className={
                   label.kind === 'road'
-                    ? label.manual ? manualRoadStyle
+                    ? label.manual ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''}`
                       : label.larger ? `${styles.road} ${styles.largerRoad}` : styles.road
                     : styles.amenity
                 }

@@ -18,6 +18,7 @@ export { insideRing } from './landscape-geometry';
 
 type PlanFeature = PreparedLayout['features'][number];
 type ProjectPoint = (point: Point) => Point;
+export const sahyadriApproachRoadKey = 'sahyadri-road-dp-approach';
 const sahyadriCenterlines: Record<string, number[][]> = sahyadriPlanting.centerlines;
 
 /** The illustrative trees follow this specific source trace and its road junctions. */
@@ -78,6 +79,7 @@ export function createPlanArtwork(
     ends: [Point, Point];
     larger?: boolean;
     manual?: boolean;
+    approachWidth?: boolean;
   }[] = [];
   const treeCenters: { point: Point; radius: number; featureKey: string }[] = [];
   const curatedRoadside = matchesSahyadriRoads(features);

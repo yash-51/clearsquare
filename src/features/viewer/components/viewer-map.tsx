@@ -8,7 +8,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ViewerData } from '../model';
 import { createPlanScene } from '../scene';
 import { drawingPreview, layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
-import { createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
+import { sahyadriApproachRoadKey, createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 import { withSatelliteFocus } from '../satellite-focus';
@@ -28,7 +28,7 @@ import { MapCameraControls } from './map-camera-controls';
 import { NearbyMapMarkers, NearbyMapBar } from './nearby-map';
 import { mappedNearbyPlaces, nearbyBounds, type NearbySelection } from '../nearby';
 import cardStyles from '../plot-card.module.css';
-import { nearbyPadding, plotSummaryPan, viewerPadding } from '../viewport';
+import { fitMobileIntro, isMobilePortrait, nearbyPadding, plotSummaryPan, viewerPadding } from '../viewport';
 import type { PlacementTransform } from '@/features/alignment/visual-model';
 import type { SatellitePreview } from '@/features/maps/preview-model';
 import type { SatelliteTile } from '@/features/maps/tile-transport';
@@ -251,10 +251,12 @@ export default function ViewerMap({
   const [compact, setCompact] = useState(false);
   const [short, setShort] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const initialOrientation =
-    baseContext && !adjustment.enabled && geometry.project.perspective_enabled
-      ? crystalCityPerspective
-      : overhead;
+  const hasSahyadriApproach = geometry.features.some(
+    ({ kind, key }) => kind === 'road' && key === sahyadriApproachRoadKey,
+  );
+  const initialOrientation = !adjustment.enabled && geometry.project.perspective_enabled
+    ? baseContext ? crystalCityPerspective : hasSahyadriApproach ? standardPerspective : overhead
+    : overhead;
   const projectOrientation = useRef(initialOrientation);
   const [camera, setCamera] = useState({ ...initialOrientation, zoom: null as number | null });
   const perspective = camera.pitch >= 5;
@@ -326,10 +328,29 @@ export default function ViewerMap({
     }
     return frame;
   };
-  const fittedView = (orientation: typeof overhead) => {
+  const fittedView = (orientation: typeof overhead, introduction = false) => {
     const current = map.current;
     if (!current) return;
+    const { clientWidth, clientHeight } = current.getContainer();
     const maxZoom = satellite?.preview.maxZoom ?? 22;
+    const closeSahyadriView = hasSahyadriApproach && !showingNearby && orientation.pitch >= 5;
+    if ((introduction || closeSahyadriView) && isMobilePortrait(clientWidth, clientHeight)) {
+      const vertices = scene.plots.features.flatMap(({ geometry }) =>
+        geometry.coordinates[0].map(([longitude, latitude]): Point => {
+          const point = maplibre.MercatorCoordinate.fromLngLat([longitude, latitude]);
+          return [point.x, point.y];
+        }),
+      );
+      const close = fitMobileIntro(
+        vertices, clientWidth, clientHeight, bottomInset, orientation, maxZoom, !closeSahyadriView,
+      );
+      if (close) return {
+        ...orientation,
+        bearing: close.bearing,
+        zoom: Math.min(maxZoom, close.zoom + (closeSahyadriView ? 0.08 : 0)),
+        center: new maplibre.MercatorCoordinate(...close.center, 0).toLngLat(),
+      };
+    }
     const options = {
       absolutePadding: true,
       padding: padding(orientation.pitch >= 5),
@@ -344,7 +365,7 @@ export default function ViewerMap({
       orientation.pitch === crystalCityPerspective.pitch &&
       orientation.bearing === crystalCityPerspective.bearing;
     // The geographic bounding box includes empty corners beside the diagonal plan.
-    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : 0));
+    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : closeSahyadriView ? 0.12 : 0));
     return { ...fitted, ...orientation, zoom };
   };
   const fitView = (orientation: typeof overhead, duration: number) => {
@@ -412,7 +433,7 @@ export default function ViewerMap({
           b = current.project(label.ends[1]);
         return (
           Math.hypot(a.x - b.x, a.y - b.y) >
-          (label.kind === 'amenity' ? 32 : label.manual ? label.text.length * 7 + 12 : Math.max(90, label.text.length * 7 + 20))
+          (label.kind === 'amenity' ? 32 : label.manual ? label.text.length * (label.approachWidth ? 9 : 7) + 12 : Math.max(90, label.text.length * 7 + 20))
         );
       })
       .map((label) => label.id);
@@ -473,6 +494,7 @@ export default function ViewerMap({
       !data.project.perspective_enabled
         ? overhead
         : savedContext ? crystalCityPerspective : standardPerspective,
+      true,
     ),
     Boolean(satellite?.visible),
   );

@@ -222,6 +222,7 @@ export function PlanFallback({
             if (angle < -90) angle += 180;
             if (reverseRoadLabels?.has(label.id)) angle += 180;
             const position = facilities.headers[label.id] ?? label.position;
+            const manualScale = label.approachWidth ? 1.7 : reverseRoadLabels ? 1.4 : 1.2;
             return (
               <text
                 key={label.id}
@@ -246,7 +247,7 @@ export function PlanFallback({
                 }}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={label.manual ? Math.min(scene.labelSize * (reverseRoadLabels ? 1.4 : 1.2),
+                fontSize={label.manual ? Math.min(scene.labelSize * manualScale,
                   Math.hypot(b[0] - a[0], b[1] - a[1]) / (label.text.length * 0.75)) :
                   scene.labelSize * (label.larger ? 1.2 : 1.1)}
                 fontWeight={600}

@@ -1,3 +1,5 @@
+import type { Point } from '@/lib/geometry';
+
 /** Read actual canvas dimensions: responsive media state may lag a resize event. */
 export function viewerPadding(width: number, height: number, bottomInset: number) {
   const mobile = width <= 760,
@@ -16,6 +18,70 @@ export function viewerPadding(width: number, height: number, bottomInset: number
     right: padding.right * horizontal,
   };
   return padding;
+}
+
+export const isMobilePortrait = (width: number, height: number) => width <= 760 && height > width;
+
+/** The portrait fly-in lands on the plots with room for the buyer controls. */
+export function mobileIntroPadding(width: number, height: number, bottomInset: number) {
+  if (!isMobilePortrait(width, height)) return;
+  return {
+    top: Math.min(158, height * 0.2),
+    bottom: Math.min(Math.max(145, bottomInset), height * 0.29),
+    left: 36,
+    right: 48,
+  };
+}
+
+/** Fit projected plot vertices instead of the empty corners of a geographic bounding box. */
+export function fitMobileIntro(
+  points: Point[],
+  width: number,
+  height: number,
+  bottomInset: number,
+  orientation: { bearing: number; pitch: number },
+  maxZoom: number,
+  allowBearingAdjustment = true,
+) {
+  const frame = mobileIntroPadding(width, height, bottomInset);
+  if (!frame) return;
+  const availableWidth = width - frame.left - frame.right;
+  const availableHeight = height - frame.top - frame.bottom;
+  let best: { center: Point; bearing: number; zoom: number } | undefined;
+
+  for (const offset of allowBearingAdjustment && orientation.pitch > 0 ? [0, -18, 18] : [0]) {
+    const bearing = orientation.bearing + offset;
+    const angle = (-bearing * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity;
+    for (const [x, y] of points) {
+      const u = x * cos - y * sin;
+      const v = x * sin + y * cos;
+      left = Math.min(left, u);
+      right = Math.max(right, u);
+      top = Math.min(top, v);
+      bottom = Math.max(bottom, v);
+    }
+    if (!(right > left && bottom > top)) continue;
+    const pixelsPerWorld = 512; // MapLibre's normalized world size at zoom zero.
+    const zoom = Math.min(
+      maxZoom,
+      Math.log2(
+        Math.min(availableWidth / (right - left), availableHeight / (bottom - top)) /
+          pixelsPerWorld,
+      ),
+    );
+    if (best && zoom < best.zoom + 0.08) continue;
+    const worldSize = pixelsPerWorld * 2 ** zoom;
+    const x = (left + right) / 2 - (frame.left - frame.right) / (2 * worldSize);
+    const y = (top + bottom) / 2 - (frame.top - frame.bottom) / (2 * worldSize);
+    best = { zoom, bearing, center: [x * cos + y * sin, y * cos - x * sin] };
+  }
+  return best;
 }
 
 /** Pan only enough to keep a plot's 224px summary above its anchor and clear of controls. */

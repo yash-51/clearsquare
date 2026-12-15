@@ -33,6 +33,10 @@
 .road.emphasizedRoad {
   font-size: 13px;
 }
+.road.approachWidth {
+  font-size: 16px;
+  font-weight: 800;
+}
 .editableRoad {
   border: 0;
   cursor: pointer;
