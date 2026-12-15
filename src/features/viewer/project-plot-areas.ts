@@ -11,6 +11,7 @@ const shreeGaneshPark = {
 type PlotAreaContext = Pick<ViewerData, 'project' | 'revision'>;
 
 export function projectDisplayAreaUnit({ project, revision }: PlotAreaContext): DisplayAreaUnit {
+  if (project.id === '88a86eaf-4b13-4cc9-a1b6-fea46214208f') return 'are';
   return project.id === shreeGaneshPark.projectId && revision.id === shreeGaneshPark.layoutRevisionId
     ? 'are'
     : project.area_unit;
@@ -19,7 +20,8 @@ export function projectDisplayAreaUnit({ project, revision }: PlotAreaContext): 
 export function confirmedNetAreaSqFt(data: PlotAreaContext, plot: ViewerPlot): number | undefined {
   // The project operator confirmed this net area for Plot 01.
   if (
-    projectDisplayAreaUnit(data) === 'are' &&
+    data.project.id === shreeGaneshPark.projectId &&
+    data.revision.id === shreeGaneshPark.layoutRevisionId &&
     plot.label === '01' &&
     areaIn(plot, 'sq_m') === 150
   ) {
