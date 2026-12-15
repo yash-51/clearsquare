@@ -21,7 +21,7 @@ export const getProject = cache(async (id: string) => {
   const { data, error } = await supabase
     .from('projects')
     .select(
-      'id,organisation_id,public_id,name,status,created_by,created_at,updated_at,description,location_label,entrance_latitude,entrance_longitude,contact_name,contact_phone,contact_email,whatsapp_phone,highlights,accent_color,area_unit,show_prices,perspective_enabled',
+      'id,organisation_id,public_id,name,status,created_by,created_at,updated_at,description,location_label,entrance_latitude,entrance_longitude,contact_name,contact_phone,contact_email,whatsapp_phone,highlights,accent_color,area_unit,show_prices,perspective_enabled,buyer_show_status,buyer_show_enquiries',
     )
     .eq('id', id)
     .maybeSingle();

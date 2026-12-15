@@ -56,6 +56,7 @@ export default function BuyerViewer({
   onPlacementPin,
   assetSelection,
   previewIntro = false,
+  managementMap = false,
 }: {
   data: ViewerData;
   mapAccess?: ViewerMapAccess | null;
@@ -66,8 +67,12 @@ export default function BuyerViewer({
   onPlacementPin?: ViewerMapProps['onPlacementPin'];
   assetSelection?: ViewerMapProps['assetSelection'];
   previewIntro?: boolean;
+  managementMap?: boolean;
 }) {
   const live = useLiveInventory(initialData);
+  const statusVisible = !initialData.publication || initialData.buyerVisibility?.status !== false;
+  const enquiriesVisible =
+    !initialData.publication || initialData.buyerVisibility?.enquiries !== false;
   const data = live.data;
   const { project, plots } = data;
   const displayAreaUnit = projectDisplayAreaUnit(data);
@@ -92,7 +97,7 @@ export default function BuyerViewer({
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
-  const [showStatus, setShowStatus] = useState(false);
+  const [showStatus, setShowStatus] = useState(managementMap);
   const [statuses, setStatuses] = useState<InventoryStatus[]>([]);
   const [showPlotCard, setShowPlotCard] = useState(false);
   const [nearbySelection, setNearbySelection] = useState<NearbySelection | null>(null);
@@ -223,7 +228,7 @@ export default function BuyerViewer({
     enquiryPrompt.dismiss();
     setChoosingEnquiryPlot(false);
     setShowPlotCard(false);
-    setOverlay('contact');
+    if (enquiriesVisible) setOverlay('contact');
   }
   function chooseEnquiryPlot() {
     setChoosingEnquiryPlot(true);
@@ -296,7 +301,7 @@ export default function BuyerViewer({
           setProjectSection('amenities');
           setOverlay('project');
         }}
-        showStatus={showStatus}
+        showStatus={statusVisible && showStatus}
         statusColors={statusColors}
         paletteTrial={
           paletteTrial ? { value: plotPalette, onChange: choosePlotPalette } : undefined
@@ -309,6 +314,7 @@ export default function BuyerViewer({
             <PlotCard
               plot={selected}
               unit={displayAreaUnit}
+              statusVisible={statusVisible}
               saved={saved.includes(selected.id)}
               onSave={() => toggleSaved(selected.id)}
               onClose={() => setShowPlotCard(false)}
@@ -375,12 +381,14 @@ export default function BuyerViewer({
         filtering={isFiltering}
         matches={filtered.length}
       />
-      <InventoryFreshness
-        publicPage={Boolean(data.publication)}
-        live={live}
-        sample={Boolean(data.sampleInventory)}
-      />
-      {enquiryPrompt.visible && !assetSelection && !placementEdit?.onMove && (
+      {statusVisible && (
+        <InventoryFreshness
+          publicPage={Boolean(data.publication)}
+          live={live}
+          sample={Boolean(data.sampleInventory)}
+        />
+      )}
+      {enquiriesVisible && enquiryPrompt.visible && !assetSelection && !placementEdit?.onMove && (
         <aside className={enquiryStyles.prompt} aria-label="Enquiry invitation">
           <button onClick={openContact}>Interested in a site visit? Enquire ↗</button>
           <button onClick={enquiryPrompt.dismiss} aria-label="Dismiss enquiry invitation">
@@ -389,8 +397,10 @@ export default function BuyerViewer({
         </aside>
       )}
       <ViewerActions
+        statusVisible={statusVisible}
+        enquiriesVisible={enquiriesVisible}
         plots={plots}
-        showStatus={showStatus}
+        showStatus={statusVisible && showStatus}
         statusColors={statusColors}
         onStatus={() => setShowStatus((current) => !current)}
         onProject={() => {
@@ -461,6 +471,7 @@ export default function BuyerViewer({
         <div className={styles.dialogBody}>
           {(overlay === 'search' || overlay === 'filters') && (
             <PlotBrowser
+              statusVisible={statusVisible}
               mode={overlay}
               unit={displayAreaUnit}
               filtered={filtered}
@@ -489,7 +500,7 @@ export default function BuyerViewer({
               onShowNearby={mapAccess ? showNearby : undefined}
             />
           )}
-          {(overlay === 'contact' || choosingEnquiryPlot) && (
+          {enquiriesVisible && (overlay === 'contact' || choosingEnquiryPlot) && (
             <div hidden={overlay !== 'contact'}>
               <ContactPanel
                 data={data}
@@ -502,6 +513,8 @@ export default function BuyerViewer({
           )}
           {overlay === 'plot' && selected && (
             <PlotDetails
+              statusVisible={statusVisible}
+              enquiriesVisible={enquiriesVisible}
               plot={selected}
               sampleInventory={Boolean(data.sampleInventory)}
               unit={displayAreaUnit}

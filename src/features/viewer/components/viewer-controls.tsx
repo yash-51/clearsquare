@@ -103,6 +103,8 @@ export function ViewerHeader({
 }
 
 export function ViewerActions({
+  statusVisible = true,
+  enquiriesVisible = true,
   plots,
   showStatus,
   statusColors,
@@ -116,6 +118,8 @@ export function ViewerActions({
   nearbyActive = false,
 }: {
   plots: ViewerPlot[];
+  statusVisible?: boolean;
+  enquiriesVisible?: boolean;
   showStatus: boolean;
   statusColors: PlotStatusColors;
   onStatus: () => void;
@@ -130,35 +134,37 @@ export function ViewerActions({
   return (
     <>
       <span className={styles.plotCount}>{plots.length} plots</span>
-      <div className={styles.statusControl}>
-        <button
-          role="switch"
-          aria-checked={showStatus}
-          aria-label="Show plot status colours"
-          onClick={onStatus}
-        >
-          <span>Status</span>
-          <span className={styles.switchTrack} aria-hidden="true">
-            <i />
-          </span>
-        </button>
-        {showStatus && (
-          <div className={styles.legend} aria-label="Availability colour legend">
-            {[...inventoryStatuses]
-              .sort(
-                (a, b) =>
-                  ['available', 'hold', 'sold', 'unknown'].indexOf(a) -
-                  ['available', 'hold', 'sold', 'unknown'].indexOf(b),
-              )
-              .map((status) => (
-                <span key={status}>
-                  <i style={{ background: statusColors[status] }} />
-                  {inventoryLabels[status]}
-                </span>
-              ))}
-          </div>
-        )}
-      </div>
+      {statusVisible && (
+        <div className={styles.statusControl}>
+          <button
+            role="switch"
+            aria-checked={showStatus}
+            aria-label="Show plot status colours"
+            onClick={onStatus}
+          >
+            <span>Status</span>
+            <span className={styles.switchTrack} aria-hidden="true">
+              <i />
+            </span>
+          </button>
+          {showStatus && (
+            <div className={styles.legend} aria-label="Availability colour legend">
+              {[...inventoryStatuses]
+                .sort(
+                  (a, b) =>
+                    ['available', 'hold', 'sold', 'unknown'].indexOf(a) -
+                    ['available', 'hold', 'sold', 'unknown'].indexOf(b),
+                )
+                .map((status) => (
+                  <span key={status}>
+                    <i style={{ background: statusColors[status] }} />
+                    {inventoryLabels[status]}
+                  </span>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
       <nav
         className={styles.actionDock}
         data-has-nearby={Boolean(onNearby)}
@@ -176,17 +182,19 @@ export function ViewerActions({
             <span>Nearby</span>
           </button>
         )}
-        <button
-          className={styles.enquireButton}
-          onClick={onEnquire}
-          aria-label={
-            selectedLabel ? `Enquire about plot ${selectedLabel}` : 'Enquire about project'
-          }
-        >
-          <ClipboardPenLine size={19} />
-          <span>Enquire</span>
-          {!onNearby && !whatsappHref && <ArrowUpRight size={18} />}
-        </button>
+        {enquiriesVisible && (
+          <button
+            className={styles.enquireButton}
+            onClick={onEnquire}
+            aria-label={
+              selectedLabel ? `Enquire about plot ${selectedLabel}` : 'Enquire about project'
+            }
+          >
+            <ClipboardPenLine size={19} />
+            <span>Enquire</span>
+            {!onNearby && !whatsappHref && <ArrowUpRight size={18} />}
+          </button>
+        )}
         {whatsappHref && (
           <a
             className={styles.whatsappButton}

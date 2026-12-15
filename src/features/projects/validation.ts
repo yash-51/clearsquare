@@ -42,6 +42,8 @@ export const projectSchema = z
     accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a six-digit hex colour.'),
     area_unit: z.enum(['sq_ft', 'sq_yd', 'sq_m']),
     show_prices: z.boolean(),
+    buyer_show_status: z.boolean().default(true),
+    buyer_show_enquiries: z.boolean().default(true),
     perspective_enabled: z.boolean(),
   })
   .refine((value) => (value.entrance_latitude === null) === (value.entrance_longitude === null), {
@@ -54,6 +56,8 @@ export function parseProjectForm(form: FormData) {
   return projectSchema.safeParse({
     ...Object.fromEntries(form),
     show_prices: form.get('show_prices') === 'on',
+    buyer_show_status: form.get('buyer_show_status') === 'on',
+    buyer_show_enquiries: form.get('buyer_show_enquiries') === 'on',
     perspective_enabled: form.get('perspective_enabled') === 'on',
   });
 }

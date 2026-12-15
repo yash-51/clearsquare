@@ -156,6 +156,7 @@ before(async () => {
     '202612100032_prevent_duplicate_workspaces.sql',
     '202612110033_inventory_polling_and_notification_counts.sql',
     '202612110038_whatsapp_analytics.sql',
+    '202612150044_buyer_map_visibility.sql',
   ]) {
     await db.exec(
       await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
@@ -410,10 +411,9 @@ test('organisation creation requires database-verified platform admin privilege'
   await asUser(ids.admin, async () => {
     await db.query("select public.create_organisation('New developer')");
     assert.equal((await db.query('select * from public.organisations')).rows.length, 3);
-    await assert.rejects(
-      db.query("select public.create_organisation('  NEW developer  ')"),
-      { code: '23505' },
-    );
+    await assert.rejects(db.query("select public.create_organisation('  NEW developer  ')"), {
+      code: '23505',
+    });
   });
 });
 
@@ -2004,7 +2004,9 @@ test('anonymous enquiries are private, scoped, consented, idempotent and databas
     await publicLead(f);
     await denied(() => publicLead(f), /wait/);
     const notificationCounts = () =>
-      db.query('select status, total::int from public.project_notification_counts($1)', [ids.projectA]);
+      db.query('select status, total::int from public.project_notification_counts($1)', [
+        ids.projectA,
+      ]);
     await denied(notificationCounts, /permission denied/);
     await identify(ids.ownerB);
     assert.equal((await db.query('select * from public.enquiries')).rows.length, 0);
@@ -2535,4 +2537,86 @@ test('infrastructure health totals app files and protects provider transfer snap
     assert.ok(current.recorded_at);
     await save('current_date - 1');
     assert.equal((await report()).transfer?.current_period, false);
+  }));
+
+test('buyer visibility hides public inventory and rejects enquiries while managers retain access', () =>
+  asUser(ids.admin, async () => {
+    const f = await publishedFixture();
+    await saveInventory(f.plot, 'sold', 0);
+    const poll = async (version: string | null) =>
+      (
+        await db.query<{
+          s: { version: string; plots?: { status: string; inventory_updated_at: string | null }[] };
+        }>('select public.poll_published_inventory($1,$2,$3) as s', [
+          f.publicId,
+          f.edition,
+          version,
+        ])
+      ).rows[0].s;
+    await identify(null);
+    const before = await poll(null);
+    assert.equal(before.plots?.[0].status, 'sold');
+    await identify(ids.ownerA);
+    await db.query(
+      'update public.projects set buyer_show_status=false,buyer_show_enquiries=false where id=$1',
+      [ids.projectA],
+    );
+    await identify(null);
+    const hidden = await poll(before.version);
+    assert.notEqual(hidden.version, before.version);
+    assert.equal(hidden.plots?.[0].status, 'unknown');
+    assert.equal(hidden.plots?.[0].inventory_updated_at, null);
+    const snapshot = (
+      await db.query<{ s: { data: { buyerVisibility: { status: boolean; enquiries: boolean } } } }>(
+        'select public.published_project($1) as s',
+        [f.publicId],
+      )
+    ).rows[0].s;
+    assert.deepEqual(snapshot.data.buyerVisibility, { status: false, enquiries: false });
+    await denied(() => publicLead(f), /Enquiries are unavailable/);
+    await denied(
+      () =>
+        db.query('select private.published_inventory_before_visibility($1,$2)', [
+          f.publicId,
+          f.edition,
+        ]),
+      /permission denied/,
+    );
+    await identify(ids.salesA);
+    assert.equal(
+      (
+        await db.query(
+          'update public.projects set buyer_show_status=true where id=$1 returning id',
+          [ids.projectA],
+        )
+      ).rows.length,
+      0,
+    );
+    await identify(ids.ownerB);
+    assert.equal(
+      (
+        await db.query(
+          'update public.projects set buyer_show_status=true where id=$1 returning id',
+          [ids.projectA],
+        )
+      ).rows.length,
+      0,
+    );
+    await identify(ids.ownerA);
+    assert.equal(
+      (
+        await db.query<{ status: string }>(
+          'select status from public.plot_inventory where plot_id=$1',
+          [f.plot],
+        )
+      ).rows[0].status,
+      'sold',
+    );
+    await db.query(
+      'update public.projects set buyer_show_status=true,buyer_show_enquiries=true where id=$1',
+      [ids.projectA],
+    );
+    await identify(null);
+    assert.equal((await poll(hidden.version)).plots?.[0].status, 'sold');
+    assert.ok(await publicLead(f));
   }));

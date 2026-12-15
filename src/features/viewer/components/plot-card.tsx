@@ -6,6 +6,7 @@ import styles from '../plot-card.module.css';
 
 export function PlotCard({
   plot,
+  statusVisible = true,
   unit,
   saved,
   onSave,
@@ -13,6 +14,7 @@ export function PlotCard({
   onDetails,
 }: {
   plot: ViewerPlot;
+  statusVisible?: boolean;
   unit: DisplayAreaUnit;
   saved: boolean;
   onSave: () => void;
@@ -31,7 +33,7 @@ export function PlotCard({
           <X size={18} />
         </button>
       </header>
-      <span className={styles.status}>{inventoryLabels[plot.status]}</span>
+      {statusVisible && <span className={styles.status}>{inventoryLabels[plot.status]}</span>}
       <p>{areaText(plot, unit)}</p>
       {unit === 'are' && plot.sourceArea != null && <small>{roadShareAreaLabel}</small>}
       {plot.sourceDimensions && (

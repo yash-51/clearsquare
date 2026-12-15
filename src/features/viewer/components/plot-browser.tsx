@@ -12,6 +12,7 @@ import chrome from '../viewer-chrome.module.css';
 
 type Props = {
   mode: 'search' | 'filters';
+  statusVisible?: boolean;
   unit: DisplayAreaUnit;
   filtered: ViewerPlot[];
   query: string;
@@ -32,6 +33,7 @@ type Props = {
 };
 export function PlotBrowser({
   mode,
+  statusVisible = true,
   unit,
   filtered,
   query,
@@ -99,8 +101,8 @@ export function PlotBrowser({
                     <span>
                       <strong>{p.label}</strong>
                       <small>
-                        {p.kind === 'group' ? 'Combined parcel' : 'Plot'} ·{' '}
-                        {inventoryLabels[p.status]}
+                        {p.kind === 'group' ? 'Combined parcel' : 'Plot'}
+                        {statusVisible && <> · {inventoryLabels[p.status]}</>}
                       </small>
                     </span>
                     <span>
@@ -118,28 +120,30 @@ export function PlotBrowser({
       )}
       {mode === 'filters' && (
         <>
-          <fieldset className={chrome.statusFilters}>
-            <legend>Availability</legend>
-            <button aria-pressed={!statuses.length} onClick={() => setStatuses([])}>
-              All plots
-            </button>
-            {inventoryStatuses.map((status) => (
-              <button
-                key={status}
-                aria-pressed={statuses.includes(status)}
-                onClick={() =>
-                  setStatuses(
-                    statuses.includes(status)
-                      ? statuses.filter((s) => s !== status)
-                      : [...statuses, status],
-                  )
-                }
-              >
-                <i style={{ background: statusColors[status] }} />
-                {inventoryLabels[status]}
+          {statusVisible && (
+            <fieldset className={chrome.statusFilters}>
+              <legend>Availability</legend>
+              <button aria-pressed={!statuses.length} onClick={() => setStatuses([])}>
+                All plots
               </button>
-            ))}
-          </fieldset>
+              {inventoryStatuses.map((status) => (
+                <button
+                  key={status}
+                  aria-pressed={statuses.includes(status)}
+                  onClick={() =>
+                    setStatuses(
+                      statuses.includes(status)
+                        ? statuses.filter((s) => s !== status)
+                        : [...statuses, status],
+                    )
+                  }
+                >
+                  <i style={{ background: statusColors[status] }} />
+                  {inventoryLabels[status]}
+                </button>
+              ))}
+            </fieldset>
+          )}
           <p className={styles.muted}>
             {unit === 'are' ? roadShareAreaLabel : 'Area'} in {areaLabels[unit]}
           </p>
@@ -177,10 +181,12 @@ export function PlotBrowser({
             />{' '}
             Show shortlisted plots only
           </label>
-          <p className={styles.muted}>
-            Availability reflects the latest saved team update. Confirm with the developer before
-            booking.
-          </p>
+          {statusVisible && (
+            <p className={styles.muted}>
+              Availability reflects the latest saved team update. Confirm with the developer before
+              booking.
+            </p>
+          )}
           {invalidRange && (
             <p role="alert" className={styles.error}>
               Enter a valid range with minimum no greater than maximum.

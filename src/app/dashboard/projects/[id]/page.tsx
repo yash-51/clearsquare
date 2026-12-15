@@ -55,6 +55,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <ProjectNav id={id} active="overview" showAnalytics={canManage} />
       {canManage && (
         <div className={styles.inlineAction}>
+          <Link className={styles.secondaryButton} href={`/dashboard/projects/${id}/map`}>
+            View admin map
+          </Link>
           <Link className={styles.primaryButton} href={`/dashboard/projects/${id}/edit`}>
             Edit project
           </Link>

@@ -34,6 +34,8 @@ export function ProjectForm({
     accent_color: project?.accent_color ?? '#255e4c',
     area_unit: project?.area_unit ?? 'sq_ft',
     show_prices: project?.show_prices ?? false,
+    buyer_show_status: project?.buyer_show_status ?? true,
+    buyer_show_enquiries: project?.buyer_show_enquiries ?? true,
     perspective_enabled: project?.perspective_enabled ?? true,
   });
   function change(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
@@ -224,6 +226,31 @@ export function ProjectForm({
             Offer angled map view
           </label>
         </div>
+      </section>
+      <section className={styles.panel}>
+        <h2>Buyer map visibility</h2>
+        <p>
+          These settings take effect on the public buyer map when saved. The admin map shows both
+          tools.
+        </p>
+        <label className={styles.checkField}>
+          <input
+            type="checkbox"
+            name="buyer_show_status"
+            checked={Boolean(values.buyer_show_status)}
+            onChange={change}
+          />
+          Show availability, status colours and status filters to buyers
+        </label>
+        <label className={styles.checkField}>
+          <input
+            type="checkbox"
+            name="buyer_show_enquiries"
+            checked={Boolean(values.buyer_show_enquiries)}
+            onChange={change}
+          />
+          Show enquiry buttons and the enquiry form to buyers
+        </label>
       </section>
       <div className={styles.formActions}>
         <p className={styles.help}>Saved as a private draft. Publishing is a separate step.</p>

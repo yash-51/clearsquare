@@ -6,6 +6,8 @@ import styles from '../viewer.module.css';
 
 export function PlotDetails({
   plot,
+  statusVisible = true,
+  enquiriesVisible = true,
   sampleInventory = false,
   unit,
   netAreaSqFt,
@@ -15,6 +17,8 @@ export function PlotDetails({
   onEnquire,
 }: {
   plot: ViewerPlot;
+  statusVisible?: boolean;
+  enquiriesVisible?: boolean;
   sampleInventory?: boolean;
   unit: DisplayAreaUnit;
   netAreaSqFt?: number;
@@ -30,10 +34,12 @@ export function PlotDetails({
           <small>{unit === 'are' ? roadShareAreaLabel : 'Source area'}</small>
           <strong>{areaText(plot, unit)}</strong>
         </div>
-        <div>
-          <small>Availability</small>
-          <strong>{inventoryLabels[plot.status]}</strong>
-        </div>
+        {statusVisible && (
+          <div>
+            <small>Availability</small>
+            <strong>{inventoryLabels[plot.status]}</strong>
+          </div>
+        )}
       </div>
       <dl className={styles.plotDimensions}>
         <dt>Dimensions from the plan</dt>
@@ -56,21 +62,25 @@ export function PlotDetails({
         {outsideFilter && (
           <p className={styles.filterNotice}>This plot is outside your current filters.</p>
         )}
-        <p className={styles.disclosure}>
-          {sampleInventory
-            ? 'Local sample availability and price for UI review. Not a sales listing.'
-            : `Availability updated: ${inventoryTime(plot.inventoryUpdatedAt)}`}
-        </p>
+        {statusVisible && (
+          <p className={styles.disclosure}>
+            {sampleInventory
+              ? 'Local sample availability and price for UI review. Not a sales listing.'
+              : `Availability updated: ${inventoryTime(plot.inventoryUpdatedAt)}`}
+          </p>
+        )}
       </div>
       <div className={styles.dialogActions}>
         <button className={styles.secondary} onClick={onSave} aria-pressed={saved}>
           <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} />
           {saved ? 'Shortlisted' : 'Shortlist'}
         </button>
-        <button className={styles.primary} onClick={onEnquire}>
-          <MessageCircle size={17} />
-          Enquire
-        </button>
+        {enquiriesVisible && (
+          <button className={styles.primary} onClick={onEnquire}>
+            <MessageCircle size={17} />
+            Enquire
+          </button>
+        )}
       </div>
     </>
   );

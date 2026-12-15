@@ -34,7 +34,7 @@ export function ContactPanel({
                 <small>
                   {areaText(selected, areaUnit)}
                   {areaUnit === 'are' && selected.sourceArea != null ? ` · ${roadShareAreaLabel}` : ''}
-                  {' · '}{inventoryLabels[selected.status]}
+                  {(!data.publication || data.buyerVisibility?.status !== false) && <> · {inventoryLabels[selected.status]}</>}
                 </small>
               )}
               <button type="button" disabled={disabled} onClick={onChoosePlot}>
