@@ -18,6 +18,7 @@ export async function readPublicSnapshot(publicId: string) {
 export async function getPublicViewer(publicId: string, recordAvailability: boolean) {
   const snapshot = await readPublicSnapshot(publicId);
   if (!snapshot) return null;
+  const placement = snapshot.data.buyerVisibility?.mapDisabledForTesting ? null : snapshot.placement;
   const client = createPublicSupabaseClient();
   const edition = {
     public_key: publicId,
@@ -25,7 +26,7 @@ export async function getPublicViewer(publicId: string, recordAvailability: bool
   };
   const [result, phaseTwo] = await Promise.all([
     client.rpc('published_inventory', edition),
-    snapshot.placement && supportsPhaseTwo(snapshot.data)
+    placement && supportsPhaseTwo(snapshot.data)
       ? client.rpc('published_phase_two_placement', edition)
       : null,
   ]);
@@ -50,8 +51,8 @@ export async function getPublicViewer(publicId: string, recordAvailability: bool
   return {
     data,
     phaseTwoPlacement: phaseTwoPlacementSchema.safeParse(phaseTwo?.data).data,
-    mapAccess: snapshot.placement
-      ? { placement: snapshot.placement, budget: null, publicId, editionId: snapshot.publicationId }
+    mapAccess: placement
+      ? { placement, budget: null, publicId, editionId: snapshot.publicationId }
       : null,
   };
 }

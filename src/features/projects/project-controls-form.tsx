@@ -49,11 +49,11 @@ export function ProjectControlsForm({ project }: { project: Project }) {
             name="map_disabled_for_testing"
             defaultChecked={project.map_disabled_for_testing}
           />
-          Disable map for testing
+          Disable satellite imagery for testing
         </label>
         <p>
-          Buyers and workspace users see an unavailable message in place of this project's map. The
-          public link is affected as soon as you save.
+          Buyers and workspace users can still explore the layout. Satellite tiles stay off for
+          this project until you enable imagery again.
         </p>
       </section>
       {state.message && (

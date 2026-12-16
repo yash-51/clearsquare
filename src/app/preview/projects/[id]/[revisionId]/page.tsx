@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getPrivateViewer } from '@/features/viewer/queries';
 import BuyerViewer from '@/features/viewer/components/buyer-viewer';
-import { ProjectMapUnavailable } from '@/features/viewer/components/project-map-unavailable';
 import { previewInventory } from '@/features/viewer/sample-inventory';
 import { BuyerLayoutStudio } from '@/features/viewer/components/buyer-layout-studio';
 import studio from '@/features/viewer/components/buyer-layout-studio.module.css';
@@ -22,7 +21,6 @@ export default async function PreviewPage({
   const query = await searchParams;
   const { data, mapAccess, editor, isPlatformAdmin, decorationVersion, decorationUnavailable, mapDisabledForTesting } =
     await getPrivateViewer(id, revisionId, query.editLayout === '1');
-  if (mapDisabledForTesting) return <ProjectMapUnavailable name={data.project.name} />;
   const preview = previewInventory(data, process.env.NODE_ENV, query.sample === '1');
   if (editor)
     return (
@@ -43,7 +41,7 @@ export default async function PreviewPage({
         mapAccess={mapAccess}
         previewIntro
       />
-      {isPlatformAdmin && (
+      {isPlatformAdmin && !mapDisabledForTesting && (
         <div className={studio.tools}>
           <Link href={`/preview/projects/${id}/${revisionId}?editLayout=1`}>
             Adjust layout on buyer map

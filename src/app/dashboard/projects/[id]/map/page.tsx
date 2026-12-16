@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { requireProject } from '@/features/projects/access';
 import { getPrivateViewer } from '@/features/viewer/queries';
 import BuyerViewer from '@/features/viewer/components/buyer-viewer';
-import { ProjectMapUnavailable } from '@/features/viewer/components/project-map-unavailable';
 
 export default async function AdminMapPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,7 +23,6 @@ export default async function AdminMapPage({ params }: { params: Promise<{ id: s
         <Link href={`/dashboard/projects/${id}/layout`}>Open Layout</Link>
       </p>
     );
-  const { data, mapAccess, mapDisabledForTesting } = await getPrivateViewer(id, revision.id);
-  if (mapDisabledForTesting) return <ProjectMapUnavailable name={data.project.name} />;
+  const { data, mapAccess } = await getPrivateViewer(id, revision.id);
   return <BuyerViewer managementMap data={data} mapAccess={mapAccess} />;
 }
