@@ -67,5 +67,10 @@ export function entranceGateArtwork(project: (point: Point) => Point) {
     base: 4.52,
     height: 4.65,
   });
+  rectangle(structure, [-0.68, 0.68, -4.72, 4.72], {
+    color: '#e5cf9c',
+    base: 4.52,
+    height: 4.78,
+  });
   return { paving, structure };
 }

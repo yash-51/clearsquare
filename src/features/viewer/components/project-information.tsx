@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Check, FileText, ImageIcon, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, FileText, MapPin } from 'lucide-react';
 import type { ViewerAsset, ViewerData } from '../model';
 import { getPreviewAsset } from '../actions';
 import styles from '../viewer.module.css';
@@ -9,6 +9,7 @@ import { ProjectMenu, type ProjectSection } from './project-menu';
 import { NearbyPlaces } from './nearby-places';
 import type { Bounds } from '@/features/maps/preview-model';
 import { AmenityList } from './amenity-list';
+import { ProjectPhotos } from './project-photos';
 export function ProjectInformation({
   data,
   nearbyMapBounds,
@@ -64,10 +65,11 @@ export function ProjectInformation({
       {infoTab === 'nearby' && (
         <NearbyPlaces places={data.nearby} mapBounds={nearbyMapBounds} onShowMap={onShowNearby} />
       )}
-      {(infoTab === 'photos' || infoTab === 'documents') && (
+      <ProjectPhotos data={data} visible={infoTab === 'photos'} />
+      {infoTab === 'documents' && (
         <div className={styles.assets}>
           {data.assets
-            .filter((f) => f.kind === (infoTab === 'photos' ? 'photo' : 'document'))
+            .filter((f) => f.kind === 'document')
             .map((asset) => (
               <AssetCard
                 key={asset.id}
@@ -76,7 +78,7 @@ export function ProjectInformation({
                 publicId={data.publication?.publicId}
               />
             ))}
-          {!data.assets.some((f) => f.kind === (infoTab === 'photos' ? 'photo' : 'document')) && (
+          {!data.assets.some((f) => f.kind === 'document') && (
             <p className={styles.empty}>No {infoTab} selected for buyer display yet.</p>
           )}
         </div>
@@ -94,7 +96,6 @@ function AssetCard({
   projectId: string;
   publicId?: string;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function open() {
@@ -108,8 +109,7 @@ function AssetCard({
         setError(result.error);
         return;
       }
-      if (asset.kind === 'photo') setUrl(result.url);
-      else window.location.assign(result.url);
+      window.location.assign(result.url);
     } catch {
       setError('Could not open the file. Please try again.');
     } finally {
@@ -118,25 +118,13 @@ function AssetCard({
   }
   return (
     <article className={styles.assetCard}>
-      {url && asset.kind === 'photo' ? (
-        <img
-          src={url}
-          alt={asset.caption || asset.original_name}
-          loading="lazy"
-          onError={() => {
-            setUrl(null);
-            setError('Photo expired or unavailable. Load it again.');
-          }}
-        />
-      ) : (
-        <div className={styles.assetIcon}>
-          {asset.kind === 'photo' ? <ImageIcon size={25} /> : <FileText size={25} />}
-        </div>
-      )}
+      <div className={styles.assetIcon}>
+        <FileText size={25} />
+      </div>
       <div>
         <strong>{asset.caption || asset.original_name}</strong>
         <button className={styles.secondary} disabled={pending} onClick={open}>
-          {pending ? 'Opening…' : asset.kind === 'photo' ? 'Load photo' : 'Download PDF'}
+          {pending ? 'Opening…' : 'Download PDF'}
           <ArrowUpRight size={15} />
         </button>
         {error && (

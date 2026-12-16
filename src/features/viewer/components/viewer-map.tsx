@@ -987,9 +987,18 @@ export default function ViewerMap({
           </details>
         </footer>
       )}
-      <div className={chrome.mapNote}>
-        {placement ? 'Approximate placement' : 'Illustrated layout'} · Landscaping illustrative
-      </div>
+      <details className={chrome.mapNote}>
+        <summary>
+          {placement ? 'Approximate placement' : 'Illustrated layout'} · Landscaping illustrative
+        </summary>
+        <p>
+          <strong>Illustrative map:</strong> This interactive map is provided for general
+          information. Plot boundaries, dimensions, roads, levels and other features are
+          approximate and may differ from approved plans or actual site conditions. The map is not
+          a survey, legal document or offer. Verify all details against current approved plans and
+          documents, and directly with the developer, before making a decision.
+        </p>
+      </details>
     </>
   );
 }

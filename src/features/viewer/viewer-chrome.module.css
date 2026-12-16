@@ -412,7 +412,32 @@
   right: var(--viewer-gutter);
   font-size: 9px;
   color: #c7c6c2;
-  pointer-events: none;
+  max-width: min(420px, calc(100vw - 32px));
+  z-index: 3;
+  text-align: right;
+}
+.mapNote summary {
+  cursor: pointer;
+  list-style-position: inside;
+  padding: 8px 10px;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: #171819ed;
+  color: #deddd9;
+  touch-action: manipulation;
+}
+.mapNote p {
+  margin: 0 0 6px auto;
+  padding: 12px;
+  max-width: 420px;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  background: #171819f5;
+  color: #f2f0ec;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+  box-shadow: 0 8px 24px #0006;
 }
 .statusFilters {
   display: flex;
