@@ -15,6 +15,7 @@ export function BuyerPlacementPanel({
   notes,
   confirmed,
   configured,
+  imageryPaused,
   budget,
   initialFocus,
   pending,
@@ -35,6 +36,7 @@ export function BuyerPlacementPanel({
   notes: string;
   confirmed: boolean;
   configured: boolean;
+  imageryPaused?: boolean;
   budget: PreviewBudget | null;
   initialFocus: { latitude: number; longitude: number } | null;
   pending: boolean;
@@ -63,7 +65,9 @@ export function BuyerPlacementPanel({
           <X size={18} />
         </button>
       </header>
-      {!configured || !budget?.enabled ? (
+      {imageryPaused ? (
+        <p>Satellite imagery is disabled in the project’s Controls tab. Enable it there to align the layout against imagery.</p>
+      ) : !configured || !budget?.enabled ? (
         <p>Enable satellite previews in Map connection to place the layout.</p>
       ) : (
         <>

@@ -18,12 +18,14 @@ export function BuyerLayoutStudio({
   data,
   mapAccess,
   editor,
+  imageryPaused,
   decorationVersion,
   decorationUnavailable,
 }: {
   data: ComponentProps<typeof BuyerViewer>['data'];
   mapAccess: ComponentProps<typeof BuyerViewer>['mapAccess'];
   editor: PlacementEditor;
+  imageryPaused: boolean;
   decorationVersion: string | null;
   decorationUnavailable: boolean;
 }) {
@@ -184,6 +186,7 @@ export function BuyerLayoutStudio({
           notes={notes}
           confirmed={confirmed}
           configured={editor.configured}
+          imageryPaused={imageryPaused}
           budget={mapBudget}
           initialFocus={editor.initialFocus}
           pending={placementSaving}

@@ -29,6 +29,7 @@ export default async function PreviewPage({
         data={preview}
         mapAccess={mapAccess}
         editor={editor}
+        imageryPaused={mapDisabledForTesting}
         decorationVersion={decorationVersion}
         decorationUnavailable={decorationUnavailable}
       />
@@ -41,7 +42,7 @@ export default async function PreviewPage({
         mapAccess={mapAccess}
         previewIntro
       />
-      {isPlatformAdmin && !mapDisabledForTesting && (
+      {isPlatformAdmin && (
         <div className={studio.tools}>
           <Link href={`/preview/projects/${id}/${revisionId}?editLayout=1`}>
             Adjust layout on buyer map

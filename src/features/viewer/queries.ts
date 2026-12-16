@@ -84,7 +84,7 @@ export async function getPrivateViewer(
     notFound();
   const mapDisabledForTesting = project.map_disabled_for_testing === true;
   const configured = !mapDisabledForTesting && isGoogleMapsConfigured();
-  const editorEnabled = !mapDisabledForTesting && isPlatformAdmin && includeEditor;
+  const editorEnabled = isPlatformAdmin && includeEditor;
   const [decoration, visual, budget, latest] = await Promise.all([
     supabase
       .from('layout_decorations')
@@ -154,9 +154,9 @@ export async function getPrivateViewer(
       }
     : null;
   return {
-    mapDisabledForTesting,
     data,
     mapAccess,
+    mapDisabledForTesting,
     editor,
     isPlatformAdmin,
     decorationVersion: decoration.data?.version ?? null,
