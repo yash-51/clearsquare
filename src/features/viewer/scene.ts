@@ -1,4 +1,4 @@
-import type { FeatureCollection, Polygon } from 'geojson';
+import type { FeatureCollection, LineString, Polygon } from 'geojson';
 import { polygonCentroid, type Point } from '@/lib/geometry';
 import { inventoryColors } from '@/features/inventory/model';
 import type { ViewerData } from './model';
@@ -8,6 +8,13 @@ import {
   type PlacementTransform,
 } from '@/features/alignment/visual-model';
 import { createPlanArtwork, sahyadriApproachRoadKey } from './plan-artwork';
+import {
+  sahyadriApproachEdges,
+  sahyadriApproachRing,
+  sahyadriGateOpening,
+  sahyadriInternalRoadKey,
+  widenSahyadriGateRoad,
+} from './sahyadri-approach';
 import { createSitePresentation, matchesCrystalCity } from './site-presentation';
 import { createAmenityAssets } from './amenity-assets';
 import { shreeGaneshArtworkGuide } from './shree-ganesh-artwork';
@@ -93,15 +100,63 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
       };
     }),
   });
+  const hasApproach = data.features.some(
+    ({ key, kind }) => kind === 'road' && key === sahyadriApproachRoadKey,
+  );
+  const displayFeatures = data.features.map((feature) => {
+    if (!hasApproach || feature.kind !== 'road') return feature;
+    if (feature.key === sahyadriApproachRoadKey) return { ...feature, ring: sahyadriApproachRing };
+    if (feature.key === sahyadriInternalRoadKey)
+      return { ...feature, ring: widenSahyadriGateRoad(feature.ring) };
+    return feature;
+  });
   const featureData = (kind: string) =>
-    collection(data.features.filter((f) => f.kind === kind).map((f) => ({ ...f, id: f.key })));
+    collection(displayFeatures.filter((f) => f.kind === kind).map((f) => ({ ...f, id: f.key })));
+  const roads = featureData('road');
+  const roadEdges: FeatureCollection<LineString> = {
+    type: 'FeatureCollection',
+    features: hasApproach
+      ? displayFeatures
+          .filter(({ kind }) => kind === 'road')
+          .flatMap(({ key, ring }) => {
+            const closed = [...ring];
+            const samePoint = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.001;
+            if (!samePoint(closed[0], closed[closed.length - 1])) closed.push(closed[0]);
+            const [gateA, gateB] = sahyadriGateOpening;
+            // Leave the joined gate edge open so neither road paints across the entrance.
+            const seam =
+              key === sahyadriInternalRoadKey
+                ? closed.findIndex((a, i) => {
+                    const b = closed[i + 1];
+                    return (
+                      b &&
+                      ((samePoint(a, gateA) && samePoint(b, gateB)) ||
+                        (samePoint(a, gateB) && samePoint(b, gateA)))
+                    );
+                  })
+                : -1;
+            const lines =
+              key === sahyadriApproachRoadKey
+                ? sahyadriApproachEdges
+                : seam === -1
+                  ? [closed]
+                  : [[...closed.slice(seam + 1, -1), ...closed.slice(0, seam + 1)]];
+            return lines.map((line) => ({
+              type: 'Feature',
+              properties: { id: key },
+              geometry: { type: 'LineString', coordinates: line.map(toDisplay) },
+            }));
+          })
+      : [],
+  };
   // Keep the full approach in the projection, but frame the subdivision itself.
   const planFeatures = data.features.filter(
     ({ key, kind }) => kind !== 'road' || key !== sahyadriApproachRoadKey,
   );
-  const framePoints = planFeatures.length === data.features.length
-    ? points
-    : [...data.plots, ...planFeatures].flatMap(({ ring }) => ring);
+  const framePoints =
+    planFeatures.length === data.features.length
+      ? points
+      : [...data.plots, ...planFeatures].flatMap(({ ring }) => ring);
   const frameXs = framePoints.map(([x]) => x);
   const frameYs = framePoints.map(([, y]) => y);
   const frameMinX = Math.min(...frameXs);
@@ -120,11 +175,13 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
   ];
   return {
     toDisplay,
+    displayFeatures,
     fromDisplay,
     metresPerUnit,
     toSvg,
     plots: collection(data.plots),
-    roads: featureData('road'),
+    roads,
+    roadEdges: hasApproach ? roadEdges : null,
     amenities: featureData('amenity'),
     artwork: createPlanArtwork(
       data.features,

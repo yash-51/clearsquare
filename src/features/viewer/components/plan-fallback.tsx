@@ -87,7 +87,7 @@ export function PlanFallback({
         } : undefined}
 
       >
-        {data.features
+        {scene.displayFeatures
           .filter((f) => f.kind !== 'boundary')
           .map((f) => (
             <polygon
@@ -222,7 +222,7 @@ export function PlanFallback({
             if (angle < -90) angle += 180;
             if (reverseRoadLabels?.has(label.id)) angle += 180;
             const position = facilities.headers[label.id] ?? label.position;
-            const manualScale = label.approachWidth ? 1.7 : reverseRoadLabels ? 1.4 : 1.2;
+            const manualScale = label.approachWidth ? 1.15 : reverseRoadLabels ? 1.4 : 1.2;
             return (
               <text
                 key={label.id}

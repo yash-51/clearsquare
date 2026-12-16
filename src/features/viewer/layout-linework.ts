@@ -10,6 +10,8 @@ import {
 } from './road-decoration';
 import { sahyadriApproachRoadKey, type createPlanArtwork } from './plan-artwork';
 
+import { sahyadriApproachLabelSegments, sahyadriRoadLabel } from './sahyadri-approach';
+
 type Road = { key: string; ring: Point[] };
 export const lineMidpoint = ([a, b]: [Point, Point]): Point => [
   (a[0] + b[0]) / 2,
@@ -112,8 +114,13 @@ export function layoutRoadLabels(
   decoration: LayoutDecoration | undefined,
   project: (point: Point) => Point,
 ) {
+  let approachLabelIndex = 0;
   const custom =
     decoration?.roadLabels?.map(({ id, text, roadKey, points }) => {
+      const approachWidth = roadKey === sahyadriApproachRoadKey && text === '33 FT';
+      if (approachWidth) {
+        points = sahyadriApproachLabelSegments[approachLabelIndex++] ?? points;
+      }
       const a = project(points[0]),
         b = project(points[1]);
       let rotation =
@@ -123,12 +130,12 @@ export function layoutRoadLabels(
       if (rotation < -90) rotation += 180;
       return {
         id,
-        text,
+        text: approachWidth ? sahyadriRoadLabel : text,
         roadKey,
         kind: 'road',
         manual: true,
         larger: true,
-        approachWidth: roadKey === sahyadriApproachRoadKey && text === '33 FT',
+        approachWidth,
         rotation,
         position: project(lineMidpoint(points)),
         ends: [a, b] as [Point, Point],

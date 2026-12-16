@@ -9,6 +9,8 @@ import type { ViewerData } from '../model';
 import { createPlanScene } from '../scene';
 import { drawingPreview, layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
 import { sahyadriApproachRoadKey, createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
+import { sahyadriRoadLabel, sahyadriRoadSign } from '../sahyadri-approach';
+import siteContextStyles from '../site-context.module.css';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 import { withSatelliteFocus } from '../satellite-focus';
@@ -32,7 +34,7 @@ import { fitMobileIntro, isMobilePortrait, nearbyPadding, plotSummaryPan, viewer
 import type { PlacementTransform } from '@/features/alignment/visual-model';
 import type { SatellitePreview } from '@/features/maps/preview-model';
 import type { SatelliteTile } from '@/features/maps/tile-transport';
-import { MIN_PREVIEW_ZOOM } from '@/features/maps/preview-model';
+import { isAllowedTile, MIN_PREVIEW_ZOOM } from '@/features/maps/preview-model';
 import type { Point } from '@/lib/geometry';
 import { placedAssetArtwork } from '../placed-asset-artwork';
 import { PlacedAssetsLayer } from './placed-assets-layer';
@@ -256,6 +258,7 @@ export default function ViewerMap({
   const hasSahyadriApproach = geometry.features.some(
     ({ kind, key }) => kind === 'road' && key === sahyadriApproachRoadKey,
   );
+  const approachSign = hasSahyadriApproach ? scene.toDisplay(sahyadriRoadSign) : null;
   const initialOrientation = !adjustment.enabled && geometry.project.perspective_enabled
     ? baseContext ? crystalCityPerspective : hasSahyadriApproach ? standardPerspective : overhead
     : overhead;
@@ -611,8 +614,11 @@ export default function ViewerMap({
                   sourceId?: string;
                   tile?: { tileID: { canonical: SatelliteTile } };
                 };
-                if (imagery.sourceId === 'satellite' && imagery.tile)
-                  onImageryError?.(imagery.tile.tileID.canonical);
+                const tile = imagery.tile?.tileID.canonical;
+                if (
+                  satellite.visible && !satellite.expired && imagery.sourceId === 'satellite' && tile &&
+                  isAllowedTile(satellite.preview.bounds, satellite.preview.maxZoom, tile.z, tile.x, tile.y)
+                ) onImageryError?.(tile);
               } else setFallback(true);
             }}
             dragRotate
@@ -625,6 +631,8 @@ export default function ViewerMap({
             <Source id="plan-roads" type="geojson" data={scene.roads}>
               <Layer id="plan-roads-fill" type="fill"
                 paint={{ 'fill-color': palette.road, 'fill-opacity': placementOpacity }} />
+            </Source>
+            <Source id="plan-road-edges" type="geojson" data={scene.roadEdges ?? scene.roads}>
               <Layer
                 id="plan-roads-casing"
                 type="line"
@@ -765,6 +773,17 @@ export default function ViewerMap({
                 <span className={adjustmentStyles.handle}>
                   <Move size={16} aria-hidden="true" /> Move Phase 2
                 </span>
+              </Marker>
+            )}
+            {approachSign && !intro.stage && !nearbyVisible && !editingPlacement && !assetSelection && (
+              <Marker
+                longitude={approachSign[0]}
+                latitude={approachSign[1]}
+                anchor="bottom"
+                offset={[0, -5]}
+                style={{ pointerEvents: 'none' }}
+              >
+                <span className={siteContextStyles.phase}>{sahyadriRoadLabel}</span>
               </Marker>
             )}
             <PlanArtworkLayer

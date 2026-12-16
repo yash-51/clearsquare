@@ -18,7 +18,14 @@ export { insideRing } from './landscape-geometry';
 
 type PlanFeature = PreparedLayout['features'][number];
 type ProjectPoint = (point: Point) => Point;
-export const sahyadriApproachRoadKey = 'sahyadri-road-dp-approach';
+import {
+  sahyadriApproachRoadKey,
+  sahyadriApproachCentreline,
+  sahyadriInternalCentreline,
+  sahyadriInternalRoadKey,
+  widenSahyadriGateRoad,
+} from './sahyadri-approach';
+export { sahyadriApproachRoadKey } from './sahyadri-approach';
 const sahyadriCenterlines: Record<string, number[][]> = sahyadriPlanting.centerlines;
 
 /** The illustrative trees follow this specific source trace and its road junctions. */
@@ -83,6 +90,9 @@ export function createPlanArtwork(
   }[] = [];
   const treeCenters: { point: Point; radius: number; featureKey: string }[] = [];
   const curatedRoadside = matchesSahyadriRoads(features);
+  const widenedSahyadriGate = curatedRoadside && features.some(
+    ({ key, kind }) => kind === 'road' && key === sahyadriApproachRoadKey,
+  );
   const obstacles =
     plotRings && !curatedRoadside
       ? roadsideObstacles([
@@ -124,10 +134,20 @@ export function createPlanArtwork(
   };
   for (const feature of features) {
     if (feature.kind === 'boundary') continue;
+    if (feature.kind === 'road' && feature.key === sahyadriApproachRoadKey) {
+      lanes.features.push({
+        type: 'Feature',
+        properties: { key: feature.key, paired: true },
+        geometry: { type: 'LineString', coordinates: sahyadriApproachCentreline.map(project) },
+      });
+      continue;
+    }
     const tracedLine = curatedRoadside ? sahyadriCenterlines[feature.key] : undefined;
     if (feature.kind === 'road' && tracedLine) {
-      const line = tracedLine.map(([x, y]): Point => [x, y]);
-      if (markingInsideRoad(line, feature.ring)) {
+      const widened = widenedSahyadriGate && feature.key === sahyadriInternalRoadKey;
+      const line = widened ? sahyadriInternalCentreline : tracedLine.map(([x, y]): Point => [x, y]);
+      const roadRing = widened ? widenSahyadriGateRoad(feature.ring) : feature.ring;
+      if (markingInsideRoad(line, roadRing)) {
         lanes.features.push({
           type: 'Feature',
           properties: { key: feature.key, paired: true },
@@ -271,7 +291,8 @@ export function createPlanArtwork(
   }
   if (curatedRoadside) {
     sahyadriPlanting.trees.forEach(([x, y, radius]) => {
-      roadside.push({ point: [x, y], radius, featureKey: 'site-verge' });
+      const outsideGateRoad = widenedSahyadriGate && x > 348 && y > 215 && y < 340;
+      roadside.push({ point: [x + (outsideGateRoad ? 5 : 0), y], radius, featureKey: 'site-verge' });
     });
   }
   return {
