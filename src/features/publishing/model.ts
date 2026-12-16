@@ -11,7 +11,14 @@ export const publicSnapshotSchema = z.object({
   showPrices: z.boolean(),
   placement: placementTransformSchema.nullable(),
   data: z.object({
-    buyerVisibility: z.object({ status: z.boolean(), enquiries: z.boolean() }).optional(),
+    buyerVisibility: z
+      .object({
+        status: z.boolean(),
+        enquiries: z.boolean(),
+        introAnimation: z.boolean().optional(),
+        mapDisabledForTesting: z.boolean().optional(),
+      })
+      .optional(),
     // Decorations are optional presentation data. An unreadable asset must not hide the buyer map.
     layoutDecoration: layoutDecorationSchema.strip().optional().catch(undefined),
     project: z.object({

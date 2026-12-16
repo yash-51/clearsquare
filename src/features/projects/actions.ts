@@ -8,6 +8,35 @@ import { canManageOrganisation } from '@/features/auth/access';
 import type { FormState } from '@/features/auth/validation';
 import { parseProjectForm } from './validation';
 
+export async function saveProjectControls(
+  projectId: string,
+  expectedUpdatedAt: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { supabase, isPlatformAdmin } = await requireAccess();
+  if (!isPlatformAdmin)
+    return { status: 'error', message: 'Only platform admins can save project controls.' };
+  if (!z.uuid().safeParse(projectId).success ||
+      !z.iso.datetime({ offset: true }).safeParse(expectedUpdatedAt).success)
+    return { status: 'error', message: 'Reload this project before saving.' };
+
+  const { data: publicId, error } = await supabase.rpc('save_project_controls', {
+    target_project: projectId,
+    expected_updated_at: expectedUpdatedAt,
+    buyer_show_status: form.get('buyer_show_status') === 'on',
+    buyer_show_enquiries: form.get('buyer_show_enquiries') === 'on',
+    buyer_show_intro_animation: form.get('buyer_show_intro_animation') === 'on',
+    map_disabled_for_testing: form.get('map_disabled_for_testing') === 'on',
+  });
+  if (error) return { status: 'error', message: 'Could not save project controls. Please try again.' };
+  if (!publicId) return { status: 'error', message: 'This project changed. Reload before saving.' };
+
+  revalidatePath(`/dashboard/projects/${projectId}`, 'layout');
+  revalidatePath(`/p/${publicId}`);
+  redirect(`/dashboard/projects/${projectId}/controls?saved=1`);
+}
+
 export async function deleteProject(
   projectId: string,
   _previous: FormState,

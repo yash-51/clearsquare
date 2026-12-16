@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getPublicViewer } from '@/features/publishing/queries';
 import BuyerViewer from '@/features/viewer/components/buyer-viewer';
+import { ProjectMapUnavailable } from '@/features/viewer/components/project-map-unavailable';
 import { requireAccess } from '@/features/auth/session';
 import { supportsPhaseTwo } from '@/features/viewer/phase-two-placement';
 import { observeOperation } from '@/features/operations/observations';
@@ -27,6 +28,8 @@ export default async function PublicBuyerPage({
     throw error;
   });
   if (!viewer) notFound();
+  if (viewer.data.buyerVisibility?.mapDisabledForTesting)
+    return <ProjectMapUnavailable name={viewer.data.project.name} />;
   let canAdjustPhaseTwo = false;
   if (editing) {
     const { isPlatformAdmin } = await requireAccess();

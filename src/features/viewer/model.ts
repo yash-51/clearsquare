@@ -35,7 +35,7 @@ export type ViewerAsset = Pick<
   'id' | 'kind' | 'caption' | 'original_name' | 'mime_type'
 >;
 export type ViewerData = {
-  buyerVisibility?: { status: boolean; enquiries: boolean };
+  buyerVisibility?: { status: boolean; enquiries: boolean; introAnimation?: boolean; mapDisabledForTesting?: boolean };
   layoutDecoration?: LayoutDecoration;
   publication?: { publicId: string; editionId: string };
   sampleInventory?: boolean;

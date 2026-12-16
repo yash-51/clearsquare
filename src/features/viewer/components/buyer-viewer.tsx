@@ -289,6 +289,7 @@ export default function BuyerViewer({
     >
       <ViewerMap
         data={data}
+        adminMap={managementMap}
         decoration={decoration}
         placementEdit={placementEdit}
         onPlacementPin={onPlacementPin}

@@ -157,6 +157,7 @@ before(async () => {
     '202612110033_inventory_polling_and_notification_counts.sql',
     '202612110038_whatsapp_analytics.sql',
     '202612150044_buyer_map_visibility.sql',
+    '202612160045_buyer_map_intro_animation.sql',
   ]) {
     await db.exec(
       await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
@@ -2133,6 +2134,7 @@ test('public imagery admits eight simultaneous map opens and still enforces shar
       '202611140018_public_maps.sql',
       '202612100025_map_request_burst.sql',
       '202612100026_server_map_reservations.sql',
+      '202612160046_admin_project_controls.sql',
     ])
       await db.exec(
         (await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'))
@@ -2207,6 +2209,14 @@ test('public imagery admits eight simultaneous map opens and still enforces shar
     await db.exec('set local role service_role');
     assert.equal((await reserve()).blocked_by, 'tiles');
     assert.equal((await reserve('metadata')).allowed, true);
+    await identify(ids.admin);
+    await db.query(
+      'select public.save_project_controls(id, updated_at, true, true, true, true) from public.projects where id=$1',
+      [ids.projectA],
+    );
+    await db.exec('reset role; set local role service_role');
+    await denied(() => reserve(), /Public map unavailable/);
+    await denied(() => reserve('metadata'), /Public map unavailable/);
     await identify(ids.admin);
     await db.query('select public.set_project_publication($1,null,1)', [ids.projectA]);
     await db.exec('reset role; set local role service_role');
@@ -2541,6 +2551,13 @@ test('infrastructure health totals app files and protects provider transfer snap
 
 test('buyer visibility hides public inventory and rejects enquiries while managers retain access', () =>
   asUser(ids.admin, async () => {
+    await db.exec('reset role');
+    const migration = await readFile(
+      new URL('../supabase/migrations/202612160046_admin_project_controls.sql', import.meta.url),
+      'utf8',
+    );
+    await db.exec(migration.replace(/^begin;/, '').replace(/commit;\s*$/, ''));
+    await identify(ids.admin);
     const f = await publishedFixture();
     await saveInventory(f.plot, 'sold', 0);
     const poll = async (version: string | null) =>
@@ -2556,11 +2573,15 @@ test('buyer visibility hides public inventory and rejects enquiries while manage
     await identify(null);
     const before = await poll(null);
     assert.equal(before.plots?.[0].status, 'sold');
+    const saveControls = (enabled: boolean) =>
+      db.query(
+        'select public.save_project_controls(id, updated_at, $2, $2, $2, not $2) from public.projects where id=$1',
+        [ids.projectA, enabled],
+      );
     await identify(ids.ownerA);
-    await db.query(
-      'update public.projects set buyer_show_status=false,buyer_show_enquiries=false where id=$1',
-      [ids.projectA],
-    );
+    await denied(() => saveControls(false), /Platform admin access required/);
+    await identify(ids.admin);
+    await saveControls(false);
     await identify(null);
     const hidden = await poll(before.version);
     assert.notEqual(hidden.version, before.version);
@@ -2572,7 +2593,12 @@ test('buyer visibility hides public inventory and rejects enquiries while manage
         [f.publicId],
       )
     ).rows[0].s;
-    assert.deepEqual(snapshot.data.buyerVisibility, { status: false, enquiries: false });
+    assert.deepEqual(snapshot.data.buyerVisibility, {
+      status: false,
+      enquiries: false,
+      introAnimation: false,
+      mapDisabledForTesting: true,
+    });
     await denied(() => publicLead(f), /Enquiries are unavailable/);
     await denied(
       () =>
@@ -2582,26 +2608,14 @@ test('buyer visibility hides public inventory and rejects enquiries while manage
         ]),
       /permission denied/,
     );
-    await identify(ids.salesA);
-    assert.equal(
-      (
-        await db.query(
-          'update public.projects set buyer_show_status=true where id=$1 returning id',
-          [ids.projectA],
-        )
-      ).rows.length,
-      0,
-    );
-    await identify(ids.ownerB);
-    assert.equal(
-      (
-        await db.query(
-          'update public.projects set buyer_show_status=true where id=$1 returning id',
-          [ids.projectA],
-        )
-      ).rows.length,
-      0,
-    );
+    for (const user of [ids.salesA, ids.ownerB, ids.ownerA]) {
+      await identify(user);
+      await denied(
+        () =>
+          db.query('update public.projects set buyer_show_status=true where id=$1', [ids.projectA]),
+        /permission denied/,
+      );
+    }
     await identify(ids.ownerA);
     assert.equal(
       (
@@ -2612,10 +2626,8 @@ test('buyer visibility hides public inventory and rejects enquiries while manage
       ).rows[0].status,
       'sold',
     );
-    await db.query(
-      'update public.projects set buyer_show_status=true,buyer_show_enquiries=true where id=$1',
-      [ids.projectA],
-    );
+    await identify(ids.admin);
+    await saveControls(true);
     await identify(null);
     assert.equal((await poll(hidden.version)).plots?.[0].status, 'sold');
     assert.ok(await publicLead(f));

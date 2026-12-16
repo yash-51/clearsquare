@@ -9,7 +9,13 @@ export type Membership = {
   role: MembershipRole;
   created_at: string;
 };
-export type Project = ProjectContent & {
+export type ProjectControls = {
+  buyer_show_status: boolean;
+  buyer_show_enquiries: boolean;
+  buyer_show_intro_animation: boolean;
+  map_disabled_for_testing: boolean;
+};
+export type Project = ProjectContent & Partial<ProjectControls> & {
   id: string;
   organisation_id: string;
   public_id: string;
@@ -309,6 +315,10 @@ export type Database = {
           expected_version: number;
         };
         Returns: undefined;
+      };
+      save_project_controls: {
+        Args: ProjectControls & { target_project: string; expected_updated_at: string };
+        Returns: string | null;
       };
       published_project: {
         Args: { public_key: string };

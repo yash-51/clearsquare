@@ -44,6 +44,8 @@ export async function openPublicMap(publicId: string): Promise<SatelliteState> {
   try {
     const snapshot = await readPublicSnapshot(publicId);
     const placement = snapshot?.placement;
+    if (snapshot?.data.buyerVisibility?.mapDisabledForTesting)
+      return { status: 'error', message: 'The project map is temporarily unavailable.' };
     if (!snapshot || !placement)
       return {
         status: 'error',

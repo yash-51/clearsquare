@@ -57,7 +57,8 @@ export default async function AlignmentPage({
     .maybeSingle();
   if (visual.error) throw new Error('Saved placement could not be loaded.');
   const visualEvidence = visualEvidenceSchema.safeParse(visual.data?.evidence);
-  const budget = context.isPlatformAdmin
+  const mapDisabledForTesting = context.project.map_disabled_for_testing === true;
+  const budget = context.isPlatformAdmin && !mapDisabledForTesting
     ? await mapPreviewBudget(context.supabase, 'status').catch(() => null)
     : null;
   let fit: AlignmentFit | null = null;
@@ -89,7 +90,9 @@ export default async function AlignmentPage({
           plots need redrawing. Survey or CAD control coordinates can improve verification later.
         </p>
       </section>
-      {context.isPlatformAdmin ? (
+      {mapDisabledForTesting ? (
+        <p className={styles.notice}>The project map is disabled for testing.</p>
+      ) : context.isPlatformAdmin ? (
         <VisualPlacementEditor
           key={revisionId}
           projectId={id}

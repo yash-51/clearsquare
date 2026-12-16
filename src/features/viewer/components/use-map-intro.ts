@@ -3,16 +3,16 @@ import type { MapRef } from 'react-map-gl/maplibre';
 import type { CameraOptions, MapEventType } from 'maplibre-gl';
 import { isMobilePortrait } from '../viewport';
 
-const openingZoomOffset = 0.55;
-const maximumTileWait = 2300;
-const previewHold = 180;
-const titleHold = 1050;
-const travelTime = 1450;
+const openingZoomOffset = 0.28;
+const maximumTileWait = 1800;
+const previewHold = 120;
+const titleHold = 850;
+const travelTime = 850;
 
 export function openingZoomFor(arrivalZoom: number, minimumZoom: number, mobile: boolean) {
   if (mobile) {
     const rasterZoomFloor = Math.min(arrivalZoom, Math.round(arrivalZoom) - 0.49);
-    return Math.max(minimumZoom, arrivalZoom - 0.64, rasterZoomFloor);
+    return Math.max(minimumZoom, arrivalZoom - 0.32, rasterZoomFloor);
   }
   // MapLibre rounds raster zoom for the satellite source's power-of-two tiles.
   // Keep the opening camera within the same raster level as the landing camera.
@@ -51,7 +51,7 @@ export function useMapIntro(
     const openingZoom = openingZoomFor(arrival.zoom, map.getMinZoom(), mobile);
     const arrivalPitch = arrival.pitch ?? 0;
     // Keep a visible camera move even when the landing zoom is near a raster level boundary.
-    const openingPitch = mobile ? Math.max(0, arrivalPitch - 10) : arrivalPitch;
+    const openingPitch = mobile ? Math.max(0, arrivalPitch - 6) : arrivalPitch;
     if (arrival.zoom - openingZoom < 0.1 && openingPitch === arrivalPitch) return;
     started.current = true;
     map.jumpTo({ ...arrival, zoom: openingZoom, pitch: openingPitch });
@@ -61,7 +61,7 @@ export function useMapIntro(
     let fly: number | undefined;
     let finish: number | undefined;
     const loadedTiles = new Set<string>();
-    const previewTileCount = map.getContainer().clientWidth < 650 ? 12 : 20;
+    const previewTileCount = map.getContainer().clientWidth < 650 ? 8 : 12;
     const wait = waitForSatellite
       ? window.setTimeout(() => {
           if (loadedTiles.size || (map.getSource('satellite') && map.isSourceLoaded('satellite')))

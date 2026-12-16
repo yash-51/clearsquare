@@ -58,6 +58,7 @@ const mapStyle: StyleSpecification = {
 export type ViewerMapProps = {
   data: ViewerData;
   previewIntro?: boolean;
+  adminMap?: boolean;
   decoration?: LayoutDecoration;
   onPlacementPin?: (point: Point) => void;
   assetSelection?: {
@@ -114,6 +115,7 @@ export type ViewerMapProps = {
 export default function ViewerMap({
   data,
   previewIntro = false,
+  adminMap = false,
   decoration = data.layoutDecoration,
   assetSelection,
   onPlacementPin,
@@ -486,6 +488,7 @@ export default function ViewerMap({
     map,
     Boolean(
       ready && !fallback &&
+        (!data.publication || adminMap || data.buyerVisibility?.introAnimation !== false) &&
       ((data.publication && placement && satellite?.visible && !satellite.expired) ||
         (previewIntro && (!satellite || (satellite.visible && !satellite.expired)))) &&
       !selected && !showingNearby && !editingPlacement && !adjustment.enabled,
