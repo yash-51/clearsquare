@@ -16,6 +16,7 @@ export function ProjectNavLinks({
     | 'overview'
     | 'files'
     | 'content'
+    | 'highlights'
     | 'layout'
     | 'inventory'
     | 'pricing'
@@ -52,6 +53,7 @@ export function ProjectNavLinks({
         ['overview', 'Overview', ''],
         ['files', 'Files', '/files'],
         ['content', 'Amenities & nearby', '/content'],
+        ['highlights', 'Project highlights', '/highlights'],
         ['layout', 'Layout', '/layout'],
         ['inventory', 'Availability', '/inventory'],
         ['pricing', 'Pricing', '/pricing'],

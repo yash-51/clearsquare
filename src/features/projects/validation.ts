@@ -38,7 +38,7 @@ export const projectSchema = z
         (value) => value === '' || /^\+?[0-9]{7,15}$/.test(value),
         'Use country code and digits only for WhatsApp.',
       ),
-    highlights: z.string().trim().max(2000),
+    highlights: z.string().trim().max(2000).default(''),
     accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a six-digit hex colour.'),
     area_unit: z.enum(['sq_ft', 'sq_yd', 'sq_m']),
     show_prices: z.boolean(),

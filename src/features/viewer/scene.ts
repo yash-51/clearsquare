@@ -13,11 +13,14 @@ import {
   sahyadriApproachRing,
   sahyadriGateOpening,
   sahyadriInternalRoadKey,
+  sahyadriJunctionCorners,
   widenSahyadriGateRoad,
 } from './sahyadri-approach';
 import { createSitePresentation, matchesCrystalCity } from './site-presentation';
 import { createAmenityAssets } from './amenity-assets';
 import { shreeGaneshArtworkGuide } from './shree-ganesh-artwork';
+
+const samePoint = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.001;
 
 /** A bounded local display scene at an arbitrary origin, NOT geographic placement. */
 export function createPlanScene(data: ViewerData, placement?: PlacementTransform) {
@@ -110,6 +113,33 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
       return { ...feature, ring: widenSahyadriGateRoad(feature.ring) };
     return feature;
   });
+  if (hasApproach) {
+    const mainIndex = displayFeatures.findIndex(
+      ({ kind, key }) => kind === 'road' && key === 'sahyadri-road-main',
+    );
+    const dpIndex = displayFeatures.findIndex(
+      ({ kind, key }) => kind === 'road' && key === sahyadriInternalRoadKey,
+    );
+    if (mainIndex >= 0 && dpIndex >= 0) {
+      const main = displayFeatures[mainIndex];
+      const dp = displayFeatures[dpIndex];
+      const [originalCorner, innerCorner, widenedCorner] = sahyadriJunctionCorners;
+      // Walk each road's outside perimeter, skipping the diagonal where they meet.
+      const perimeter = (ring: Point[], from: Point, to: Point) => {
+        const vertices = ring.slice(0, -1);
+        const start = vertices.findIndex((point) => samePoint(point, from));
+        if (start < 0 || !samePoint(vertices[(start + 1) % vertices.length], to)) return null;
+        const next = (start + 1) % vertices.length;
+        return [...vertices.slice(next), ...vertices.slice(0, next)];
+      };
+      const mainOutside = perimeter(main.ring, originalCorner, innerCorner);
+      const dpOutside = perimeter(dp.ring, innerCorner, widenedCorner);
+      if (mainOutside && dpOutside) {
+        dp.ring = [...mainOutside.slice(0, -1), ...dpOutside.slice(0, -1), mainOutside[0]];
+        displayFeatures.splice(mainIndex, 1);
+      }
+    }
+  }
   const featureData = (kind: string) =>
     collection(displayFeatures.filter((f) => f.kind === kind).map((f) => ({ ...f, id: f.key })));
   const roads = featureData('road');
@@ -120,14 +150,28 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
           .filter(({ kind }) => kind === 'road')
           .flatMap(({ key, ring }) => {
             const closed = [...ring];
-            const samePoint = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.001;
             if (!samePoint(closed[0], closed[closed.length - 1])) closed.push(closed[0]);
             const [gateA, gateB] = sahyadriGateOpening;
-            // Leave the joined gate edge open so neither road paints across the entrance.
-            const seam =
+            const roadFeatures = displayFeatures.filter(({ kind }) => kind === 'road');
+            const sharedEdges = closed.slice(0, -1).flatMap((a, index) => {
+              const b = closed[index + 1];
+              const isShared = roadFeatures.some(({ key: otherKey, ring: otherRing }) => {
+                if (otherKey === key) return false;
+                const other = [...otherRing];
+                if (!samePoint(other[0], other[other.length - 1])) other.push(other[0]);
+                return other
+                  .slice(0, -1)
+                  .some(
+                    (otherA, otherIndex) =>
+                      samePoint(a, other[otherIndex + 1]) && samePoint(b, otherA),
+                  );
+              });
+              return isShared ? [index] : [];
+            });
+            const gateSeam =
               key === sahyadriInternalRoadKey
-                ? closed.findIndex((a, i) => {
-                    const b = closed[i + 1];
+                ? closed.findIndex((a, index) => {
+                    const b = closed[index + 1];
                     return (
                       b &&
                       ((samePoint(a, gateA) && samePoint(b, gateB)) ||
@@ -135,17 +179,32 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
                     );
                   })
                 : -1;
+            const omittedEdges = [
+              ...new Set([...sharedEdges, ...(gateSeam >= 0 ? [gateSeam] : [])]),
+            ].sort((a, b) => a - b);
+            const pathsWithoutSeams = () => {
+              if (!omittedEdges.length) return [closed];
+              const vertexCount = closed.length - 1;
+              return omittedEdges.map((seam, index) => {
+                const nextSeam = omittedEdges[(index + 1) % omittedEdges.length];
+                let vertex = (seam + 1) % vertexCount;
+                const path = [closed[vertex]];
+                while (vertex !== nextSeam) {
+                  vertex = (vertex + 1) % vertexCount;
+                  path.push(closed[vertex]);
+                }
+                return path;
+              });
+            };
             const lines =
-              key === sahyadriApproachRoadKey
-                ? sahyadriApproachEdges
-                : seam === -1
-                  ? [closed]
-                  : [[...closed.slice(seam + 1, -1), ...closed.slice(0, seam + 1)]];
-            return lines.map((line) => ({
-              type: 'Feature',
-              properties: { id: key },
-              geometry: { type: 'LineString', coordinates: line.map(toDisplay) },
-            }));
+              key === sahyadriApproachRoadKey ? sahyadriApproachEdges : pathsWithoutSeams();
+            return lines
+              .filter((line) => line.length > 1)
+              .map((line) => ({
+                type: 'Feature',
+                properties: { id: key },
+                geometry: { type: 'LineString', coordinates: line.map(toDisplay) },
+              }));
           })
       : [],
   };

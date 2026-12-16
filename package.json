@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
+    "@maplibre/maplibre-gl-style-spec": "26.6.0",
     "@opennextjs/cloudflare": "1.20.20",
     "@tailwindcss/postcss": "4.3.5",
     "@types/geojson": "7946.0.16",

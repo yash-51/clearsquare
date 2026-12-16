@@ -298,10 +298,14 @@ export default function BuyerViewer({
         phaseTwoAdjustment={phaseTwoAdjustment}
         mapAccess={mapAccess}
         bottomInset={190}
-        onAmenities={() => {
-          setProjectSection('amenities');
-          setOverlay('project');
-        }}
+        onAmenities={
+          data.amenities.length
+            ? () => {
+                setProjectSection('amenities');
+                setOverlay('project');
+              }
+            : undefined
+        }
         showStatus={statusVisible && showStatus}
         statusColors={statusColors}
         paletteTrial={

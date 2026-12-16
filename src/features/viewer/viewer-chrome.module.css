@@ -545,7 +545,10 @@
     min-width: 0;
   }
   .mapNote {
-    bottom: 31px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: var(--viewer-gutter);
+    right: auto;
+    text-align: left;
     font-size: 8px;
   }
 }
@@ -613,7 +616,7 @@
   }
   .viewer[data-public='true'] .mapNote {
     display: block;
-    bottom: 28px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {

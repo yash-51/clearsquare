@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   ChevronRight,
+  ListChecks,
   FileText,
   Images,
   Info,
@@ -12,7 +13,8 @@ import type { ViewerData } from '../model';
 import styles from '../project-menu.module.css';
 import { getSiteContext } from '../site-context';
 
-export type ProjectSection = 'menu' | 'about' | 'photos' | 'documents' | 'nearby' | 'amenities';
+export type ProjectSection =
+  'menu' | 'about' | 'photos' | 'documents' | 'nearby' | 'amenities' | 'highlights';
 
 export function ProjectMenu({
   data,
@@ -37,18 +39,25 @@ export function ProjectMenu({
         <ArrowUpRight size={20} />
       </button>
       <div className={styles.rows}>
-        <button onClick={() => onSection('amenities')}>
-          <Trees size={21} />
-          <span>
-            <strong>Amenities</strong>
-            <small>
-              {data.amenities.length
-                ? `${data.amenities.length} facilities · see completion status`
-                : 'Facility details and completion status'}
-            </small>
-          </span>
-          <ChevronRight size={17} />
-        </button>
+        {data.amenities.length > 0 && (
+          <button onClick={() => onSection('amenities')}>
+            <Trees size={21} />
+            <span>
+              <strong>Amenities</strong>
+              <small>Facilities and completion status</small>
+            </span>
+            <ChevronRight size={17} />
+          </button>
+        )}
+        {data.project.highlights.length > 0 && (
+          <button onClick={() => onSection('highlights')}>
+            <ListChecks size={21} />
+            <span>
+              <strong>Project highlights</strong>
+            </span>
+            <ChevronRight size={17} />
+          </button>
+        )}
         <button onClick={() => onSection('documents')}>
           <FileText size={21} />
           <span>
@@ -73,7 +82,7 @@ export function ProjectMenu({
           <Info size={21} />
           <span>
             <strong>About the project</strong>
-            <small>Description and project highlights</small>
+            <small>Project description and location</small>
           </span>
           <ChevronRight size={17} />
         </button>

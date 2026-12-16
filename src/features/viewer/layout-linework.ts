@@ -23,6 +23,12 @@ const offset = (a: Point, direction: Point, length: number): Point => [
   a[0] + direction[0] * length,
   a[1] + direction[1] * length,
 ];
+const oppositeRoadSide = ([a, b]: [Point, Point], distance: number): Point => {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const length = Math.hypot(dx, dy);
+  return offset(lineMidpoint([a, b]), [dy / length, -dx / length], distance);
+};
 
 export function roadLabelGuides(roads: Road[]) {
   return roads.map((road) => ({
@@ -123,6 +129,7 @@ export function layoutRoadLabels(
       }
       const a = project(points[0]),
         b = project(points[1]);
+      const labelPosition = approachWidth ? oppositeRoadSide(points, 7) : lineMidpoint(points);
       let rotation =
         (Math.atan2(a[1] - b[1], (b[0] - a[0]) * Math.cos(((a[1] + b[1]) * Math.PI) / 360)) * 180) /
         Math.PI;
@@ -137,7 +144,7 @@ export function layoutRoadLabels(
         larger: true,
         approachWidth,
         rotation,
-        position: project(lineMidpoint(points)),
+        position: project(labelPosition),
         ends: [a, b] as [Point, Point],
       };
     }) ?? [];

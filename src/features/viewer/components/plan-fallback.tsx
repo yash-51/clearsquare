@@ -1,3 +1,4 @@
+import { sahyadriInternalRoadKey } from '../sahyadri-approach';
 import { useMemo, useRef } from 'react';
 import { createPlanArtwork, createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
 import { layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
@@ -39,7 +40,13 @@ export function PlanFallback({
   onSelect: (id: string) => void;
   onAmenities?: () => void;
 }) {
-  const dragging = useRef<{ id: string; x: number; y: number; originX: number; originY: number } | null>(null);
+  const dragging = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
   const dragged = useRef(false);
   const drawing = assetSelection?.drawing;
   const reverseRoadLabels = shreeGaneshRoadLabelDirections(data, decoration?.roadLabels);
@@ -56,21 +63,32 @@ export function PlanFallback({
   );
   const site = useMemo(() => createSitePresentation(data, scene.toSvg), [data, scene]);
   const treeEdits = decoration?.roadsideTreeEdits;
-  const vergePlanting = useMemo(() => treeEdits
-    ? createRoadsideArtwork(artwork.roadside, scene.toSvg, 0, treeEdits)
-    : artwork.vergePlanting, [artwork, scene.toSvg, treeEdits]);
-  const editorItems = assetSelection?.trees && landscaping
-    ? [...assetSelection.items, ...roadsideTreeMarkers(artwork.roadside, decoration)]
-    : assetSelection?.items;
+  const vergePlanting = useMemo(
+    () =>
+      treeEdits
+        ? createRoadsideArtwork(artwork.roadside, scene.toSvg, 0, treeEdits)
+        : artwork.vergePlanting,
+    [artwork, scene.toSvg, treeEdits],
+  );
+  const editorItems =
+    assetSelection?.trees && landscaping
+      ? [...assetSelection.items, ...roadsideTreeMarkers(artwork.roadside, decoration)]
+      : assetSelection?.items;
   const lanes = useMemo(
     () => layoutRoadMarkings(artwork.lanes, decoration, scene.toSvg),
     [artwork.lanes, decoration, scene.toSvg],
   );
   const facilities = useMemo(() => createAmenityAssets(data, scene.toSvg), [data, scene]);
   const placed = useMemo(
-    () => decoration?.placed.length
-      ? placedAssetArtwork(decoration.placed, scene.toSvg, scene.metresPerUnit, data.coordinates.yAxis)
-      : null,
+    () =>
+      decoration?.placed.length
+        ? placedAssetArtwork(
+            decoration.placed,
+            scene.toSvg,
+            scene.metresPerUnit,
+            data.coordinates.yAxis,
+          )
+        : null,
     [decoration, scene, data.coordinates.yAxis],
   );
   return (
@@ -79,13 +97,18 @@ export function PlanFallback({
         viewBox={scene.svgViewBox}
         aria-label="2D layout fallback"
         style={drawing ? { cursor: 'crosshair' } : undefined}
-        onClick={drawing ? (event) => {
-          const matrix = event.currentTarget.getScreenCTM();
-          if (!matrix) return;
-          const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-          drawing.onPoint([point.x, data.coordinates.yAxis === 'up' ? -point.y : point.y]);
-        } : undefined}
-
+        onClick={
+          drawing
+            ? (event) => {
+                const matrix = event.currentTarget.getScreenCTM();
+                if (!matrix) return;
+                const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+                  matrix.inverse(),
+                );
+                drawing.onPoint([point.x, data.coordinates.yAxis === 'up' ? -point.y : point.y]);
+              }
+            : undefined
+        }
       >
         {scene.displayFeatures
           .filter((f) => f.kind !== 'boundary')
@@ -175,7 +198,8 @@ export function PlanFallback({
                 fill={String(f.properties?.color)}
               />
             ))}
-          {landscaping && decoration?.automaticTrees !== false &&
+          {landscaping &&
+            decoration?.automaticTrees !== false &&
             vergePlanting.trees.features.map((f, i) => (
               <polygon
                 key={`roadside-${i}`}
@@ -184,17 +208,21 @@ export function PlanFallback({
                 opacity={Number(f.properties?.opacity)}
               />
             ))}
-          {landscaping && placed &&
-            [...placed.ground.features, ...placed.volumes.features, ...placed.planting.trees.features]
-              .map((part, index) => (
-                <polygon
-                  key={`asset-${index}`}
-                  points={part.geometry.coordinates[0].map((p) => p.join(',')).join(' ')}
-                  fill={String(part.properties?.color)}
-                  opacity={Number(part.properties?.opacity ?? 1)}
-                  pointerEvents="none"
-                />
-              ))}
+          {landscaping &&
+            placed &&
+            [
+              ...placed.ground.features,
+              ...placed.volumes.features,
+              ...placed.planting.trees.features,
+            ].map((part, index) => (
+              <polygon
+                key={`asset-${index}`}
+                points={part.geometry.coordinates[0].map((p) => p.join(',')).join(' ')}
+                fill={String(part.properties?.color)}
+                opacity={Number(part.properties?.opacity ?? 1)}
+                pointerEvents="none"
+              />
+            ))}
           {landscaping &&
             !facilities.assets.length &&
             artwork.trees.features.map((f, i) => (
@@ -220,7 +248,12 @@ export function PlanFallback({
             let angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
             if (angle > 90) angle -= 180;
             if (angle < -90) angle += 180;
-            if (reverseRoadLabels?.has(label.id)) angle += 180;
+            if (
+              label.approachWidth ||
+              label.id === sahyadriInternalRoadKey ||
+              reverseRoadLabels?.has(label.id)
+            )
+              angle += 180;
             const position = facilities.headers[label.id] ?? label.position;
             const manualScale = label.approachWidth ? 1.15 : reverseRoadLabels ? 1.4 : 1.2;
             return (
@@ -232,12 +265,23 @@ export function PlanFallback({
                 role={editLabel || (label.kind === 'amenity' && onAmenities) ? 'button' : undefined}
                 tabIndex={editLabel || (label.kind === 'amenity' && onAmenities) ? 0 : undefined}
                 aria-label={
-                  editLabel ? `Select road label ${label.text}` :
-                    label.kind === 'amenity' ? 'View amenities and completion status' : undefined
+                  editLabel
+                    ? `Select road label ${label.text}`
+                    : label.kind === 'amenity'
+                      ? 'View amenities and completion status'
+                      : undefined
                 }
                 aria-pressed={editLabel ? Boolean(selectedLabel) : undefined}
-                pointerEvents={editLabel || (label.kind === 'amenity' && onAmenities) ? 'all' : 'none'}
-                onClick={editLabel ? () => editLabel(label.id) : label.kind === 'amenity' ? onAmenities : undefined}
+                pointerEvents={
+                  editLabel || (label.kind === 'amenity' && onAmenities) ? 'all' : 'none'
+                }
+                onClick={
+                  editLabel
+                    ? () => editLabel(label.id)
+                    : label.kind === 'amenity'
+                      ? onAmenities
+                      : undefined
+                }
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -247,9 +291,14 @@ export function PlanFallback({
                 }}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={label.manual ? Math.min(scene.labelSize * manualScale,
-                  Math.hypot(b[0] - a[0], b[1] - a[1]) / (label.text.length * 0.75)) :
-                  scene.labelSize * (label.larger ? 1.2 : 1.1)}
+                fontSize={
+                  label.manual
+                    ? Math.min(
+                        scene.labelSize * manualScale,
+                        Math.hypot(b[0] - a[0], b[1] - a[1]) / (label.text.length * 0.75),
+                      )
+                    : scene.labelSize * (label.larger ? 1.2 : 1.1)
+                }
                 fontWeight={600}
                 fill={selectedLabel ? '#ffdc7d' : '#fff9e6'}
                 stroke={palette.road}
@@ -261,22 +310,55 @@ export function PlanFallback({
             );
           })}
         </g>
-        {(drawing || assetSelection?.highlights?.length) ? (
+        {drawing || assetSelection?.highlights?.length ? (
           <g>
-            <polyline points={(drawing?.outline ?? drawing?.points ?? []).map((point) => scene.toSvg(point).join(',')).join(' ')}
-              fill="none" stroke="#f9d679" strokeWidth={3} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            <polyline
+              points={(drawing?.outline ?? drawing?.points ?? [])
+                .map((point) => scene.toSvg(point).join(','))
+                .join(' ')}
+              fill="none"
+              stroke="#f9d679"
+              strokeWidth={3}
+              vectorEffect="non-scaling-stroke"
+              pointerEvents="none"
+            />
             {(drawing ? drawing.trees : assetSelection?.highlights)?.map((point, index) => {
               const [x, y] = scene.toSvg(point);
-              return <circle key={index} cx={x} cy={y} r={scene.labelSize / 3} fill="#a4d793" pointerEvents="none" />;
+              return (
+                <circle
+                  key={index}
+                  cx={x}
+                  cy={y}
+                  r={scene.labelSize / 3}
+                  fill="#a4d793"
+                  pointerEvents="none"
+                />
+              );
             })}
             {drawing?.points.map((point, index) => {
               const [x, y] = scene.toSvg(point);
               if (!drawing.onMovePoint) {
-                return <circle key={index} cx={x} cy={y} r={scene.labelSize / 3} fill="#f9d679" pointerEvents="none" />;
+                return (
+                  <circle
+                    key={index}
+                    cx={x}
+                    cy={y}
+                    r={scene.labelSize / 3}
+                    fill="#f9d679"
+                    pointerEvents="none"
+                  />
+                );
               }
               return (
-                <circle key={index} cx={x} cy={y} r={scene.labelSize * 0.7}
-                  fill="#f9d679" stroke="#222825" strokeWidth={2} vectorEffect="non-scaling-stroke"
+                <circle
+                  key={index}
+                  cx={x}
+                  cy={y}
+                  r={scene.labelSize * 0.7}
+                  fill="#f9d679"
+                  stroke="#222825"
+                  strokeWidth={2}
+                  vectorEffect="non-scaling-stroke"
                   style={{ cursor: 'grab', touchAction: 'none' }}
                   aria-label={drawing.handles?.[index]}
                   onClick={(event) => event.stopPropagation()}
@@ -288,79 +370,115 @@ export function PlanFallback({
                     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
                     const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
                     if (!matrix) return;
-                    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-                    drawing.onMovePoint?.(index, [position.x, data.coordinates.yAxis === 'up' ? -position.y : position.y]);
+                    const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+                      matrix.inverse(),
+                    );
+                    drawing.onMovePoint?.(index, [
+                      position.x,
+                      data.coordinates.yAxis === 'up' ? -position.y : position.y,
+                    ]);
                   }}
                 />
               );
             })}
           </g>
         ) : null}
-        {assetSelection && !drawing && editorItems?.map((asset) => {
-          const [x, y] = scene.toSvg(asset.point);
-          const radius = scene.labelSize * 0.9;
-          const selected = assetSelection.selectedId === asset.id || assetSelection.selectedTreeIds?.includes(asset.id) === true;
-          const canMove = asset.draggable && assetSelection.onMoveEnd;
-          return (
-            <circle
-              key={asset.id}
-              cx={x}
-              cy={y}
-              r={radius}
-              fill={selected ? '#d6b87988' : asset.tree ? 'transparent' : '#27332d'}
-              stroke={asset.tree && !selected ? '#e5ffe283' : '#edf2ef'}
-              strokeWidth={radius * 0.16}
-              role="button"
-              tabIndex={0}
-              aria-pressed={selected}
-              aria-label={asset.label}
-              style={{ cursor: canMove ? 'grab' : 'pointer', touchAction: 'none' }}
-              onClick={() => {
-                if (!dragged.current) assetSelection.onSelect(asset.id);
-                dragged.current = false;
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  assetSelection.onSelect(asset.id);
-                }
-              }}
-              onPointerDown={(event) => {
-                dragged.current = false;
-                const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
-                if (!canMove || !matrix || event.button !== 0 || !event.isPrimary) return;
-                const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-                dragging.current = { id: asset.id, x: x - point.x, y: y - point.y,
-                  originX: event.clientX, originY: event.clientY };
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }}
-              onPointerMove={(event) => {
-                const drag = dragging.current;
-                const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
-                if (drag?.id !== asset.id || !matrix || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 3) return;
-                dragged.current = true;
-                const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-                const svgY = point.y + drag.y;
-                assetSelection.onMove?.(asset.id, [
-                  point.x + drag.x,
-                  data.coordinates.yAxis === 'up' ? -svgY : svgY,
-                ]);
-              }}
-              onPointerUp={(event) => {
-                const drag = dragging.current;
-                const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
-                if (drag?.id !== asset.id || !matrix || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 3) return;
-                const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-                const svgY = point.y + drag.y;
-                assetSelection.onMoveEnd?.(asset.id, [point.x + drag.x,
-                  data.coordinates.yAxis === 'up' ? -svgY : svgY]);
-              }}
-              onLostPointerCapture={() => { dragging.current = null; }}
-            />
-          );
-        })}
+        {assetSelection &&
+          !drawing &&
+          editorItems?.map((asset) => {
+            const [x, y] = scene.toSvg(asset.point);
+            const radius = scene.labelSize * 0.9;
+            const selected =
+              assetSelection.selectedId === asset.id ||
+              assetSelection.selectedTreeIds?.includes(asset.id) === true;
+            const canMove = asset.draggable && assetSelection.onMoveEnd;
+            return (
+              <circle
+                key={asset.id}
+                cx={x}
+                cy={y}
+                r={radius}
+                fill={selected ? '#d6b87988' : asset.tree ? 'transparent' : '#27332d'}
+                stroke={asset.tree && !selected ? '#e5ffe283' : '#edf2ef'}
+                strokeWidth={radius * 0.16}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                aria-label={asset.label}
+                style={{ cursor: canMove ? 'grab' : 'pointer', touchAction: 'none' }}
+                onClick={() => {
+                  if (!dragged.current) assetSelection.onSelect(asset.id);
+                  dragged.current = false;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    assetSelection.onSelect(asset.id);
+                  }
+                }}
+                onPointerDown={(event) => {
+                  dragged.current = false;
+                  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
+                  if (!canMove || !matrix || event.button !== 0 || !event.isPrimary) return;
+                  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+                    matrix.inverse(),
+                  );
+                  dragging.current = {
+                    id: asset.id,
+                    x: x - point.x,
+                    y: y - point.y,
+                    originX: event.clientX,
+                    originY: event.clientY,
+                  };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  const drag = dragging.current;
+                  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
+                  if (
+                    drag?.id !== asset.id ||
+                    !matrix ||
+                    !event.currentTarget.hasPointerCapture(event.pointerId)
+                  )
+                    return;
+                  if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 3)
+                    return;
+                  dragged.current = true;
+                  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+                    matrix.inverse(),
+                  );
+                  const svgY = point.y + drag.y;
+                  assetSelection.onMove?.(asset.id, [
+                    point.x + drag.x,
+                    data.coordinates.yAxis === 'up' ? -svgY : svgY,
+                  ]);
+                }}
+                onPointerUp={(event) => {
+                  const drag = dragging.current;
+                  const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM();
+                  if (
+                    drag?.id !== asset.id ||
+                    !matrix ||
+                    !event.currentTarget.hasPointerCapture(event.pointerId)
+                  )
+                    return;
+                  if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 3)
+                    return;
+                  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+                    matrix.inverse(),
+                  );
+                  const svgY = point.y + drag.y;
+                  assetSelection.onMoveEnd?.(asset.id, [
+                    point.x + drag.x,
+                    data.coordinates.yAxis === 'up' ? -svgY : svgY,
+                  ]);
+                }}
+                onLostPointerCapture={() => {
+                  dragging.current = null;
+                }}
+              />
+            );
+          })}
       </svg>
       <span className={styles.fallbackNote}>2D mode · interactive perspective unavailable</span>
     </div>

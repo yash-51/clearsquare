@@ -18,6 +18,13 @@ const widenedOuterEdge: Point[] = [
   [363.596, 201.536],
 ];
 
+const junctionInnerPoint: Point = [331.546, 316.805];
+export const sahyadriJunctionCorners: [Point, Point, Point] = [
+  originalOuterEdge[0],
+  junctionInnerPoint,
+  widenedOuterEdge[0],
+];
+
 export function widenSahyadriGateRoad(ring: Point[]): Point[] {
   return ring.map((point) => {
     const index = originalOuterEdge.findIndex(

@@ -1,4 +1,6 @@
 'use client';
+
+import { sahyadriInternalRoadKey } from '../sahyadri-approach';
 import { Layer, Marker, Source } from 'react-map-gl/maplibre';
 import type { createPlanArtwork } from '../plan-artwork';
 import { planPalette } from '../palette';
@@ -106,15 +108,24 @@ export function PlanArtworkLayer({
             latitude={(amenityHeaders[label.id] ?? label.position)[1]}
             rotation={
               label.kind === 'road'
-                ? label.rotation + (reverseRoadLabels?.has(label.id) ? 180 : 0)
+                ? label.rotation +
+                  (label.approachWidth ||
+                  label.id === sahyadriInternalRoadKey ||
+                  reverseRoadLabels?.has(label.id)
+                    ? 180
+                    : 0)
                 : 0
             }
             rotationAlignment={label.kind === 'road' ? 'map' : 'viewport'}
             pitchAlignment={label.kind === 'road' ? 'map' : 'viewport'}
             anchor={label.kind === 'amenity' && perspective ? 'bottom' : 'center'}
             offset={label.kind === 'amenity' && perspective ? [0, -12] : undefined}
-            style={{ pointerEvents: (label.kind === 'amenity' && onAmenities) ||
-              (label.manual && onRoadLabelSelect) ? 'auto' : 'none' }}
+            style={{
+              pointerEvents:
+                (label.kind === 'amenity' && onAmenities) || (label.manual && onRoadLabelSelect)
+                  ? 'auto'
+                  : 'none',
+            }}
           >
             {label.kind === 'amenity' && onAmenities ? (
               <button
@@ -128,18 +139,27 @@ export function PlanArtworkLayer({
                 Amenities <span aria-hidden="true">↗</span>
               </button>
             ) : label.manual && onRoadLabelSelect ? (
-              <button type="button" className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad}`}
+              <button
+                type="button"
+                className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad}`}
                 aria-label={`Select road label ${label.text}`}
                 aria-pressed={selectedRoadLabel === label.id}
-                onClick={(event) => { event.stopPropagation(); onRoadLabelSelect(label.id); }}>
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRoadLabelSelect(label.id);
+                }}
+              >
                 {label.text}
               </button>
             ) : (
               <span
                 className={
                   label.kind === 'road'
-                    ? label.manual ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''}`
-                      : label.larger ? `${styles.road} ${styles.largerRoad}` : styles.road
+                    ? label.manual
+                      ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''}`
+                      : label.larger
+                        ? `${styles.road} ${styles.largerRoad}`
+                        : styles.road
                     : styles.amenity
                 }
                 title={label.text}

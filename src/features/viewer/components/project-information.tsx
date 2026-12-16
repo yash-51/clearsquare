@@ -46,20 +46,20 @@ export function ProjectInformation({
               {project.location_label}
             </p>
           )}
-          {project.highlights.length > 0 && (
-            <section>
-              <h3>Project highlights</h3>
-              <ul className={styles.highlights}>
-                {project.highlights.map((h, i) => (
-                  <li key={i}>
-                    <Check size={15} />
-                    {h}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
+      )}
+      {infoTab === 'highlights' && (
+        <section className={styles.about}>
+          <h3>Project highlights</h3>
+          <ul className={styles.highlights}>
+            {project.highlights.map((highlight, index) => (
+              <li key={index}>
+                <Check size={15} aria-hidden="true" />
+                {highlight}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {infoTab === 'amenities' && <AmenityList amenities={data.amenities} />}
       {infoTab === 'nearby' && (

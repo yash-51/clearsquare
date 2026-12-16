@@ -17,8 +17,10 @@ export async function saveProjectControls(
   const { supabase, isPlatformAdmin } = await requireAccess();
   if (!isPlatformAdmin)
     return { status: 'error', message: 'Only platform admins can save project controls.' };
-  if (!z.uuid().safeParse(projectId).success ||
-      !z.iso.datetime({ offset: true }).safeParse(expectedUpdatedAt).success)
+  if (
+    !z.uuid().safeParse(projectId).success ||
+    !z.iso.datetime({ offset: true }).safeParse(expectedUpdatedAt).success
+  )
     return { status: 'error', message: 'Reload this project before saving.' };
 
   const { data: publicId, error } = await supabase.rpc('save_project_controls', {
@@ -29,7 +31,8 @@ export async function saveProjectControls(
     buyer_show_intro_animation: form.get('buyer_show_intro_animation') === 'on',
     map_disabled_for_testing: form.get('map_disabled_for_testing') === 'on',
   });
-  if (error) return { status: 'error', message: 'Could not save project controls. Please try again.' };
+  if (error)
+    return { status: 'error', message: 'Could not save project controls. Please try again.' };
   if (!publicId) return { status: 'error', message: 'This project changed. Reload before saving.' };
 
   revalidatePath(`/dashboard/projects/${projectId}`, 'layout');
@@ -56,9 +59,10 @@ export async function deleteProject(
   if (error || !publicId)
     return {
       status: 'error',
-      message: error?.code === '22023'
-        ? 'The name did not match or the project no longer exists. Check the name or reload the page.'
-        : 'The project could not be deleted. Please try again.',
+      message:
+        error?.code === '22023'
+          ? 'The name did not match or the project no longer exists. Check the name or reload the page.'
+          : 'The project could not be deleted. Please try again.',
     };
 
   revalidatePath('/dashboard/projects');
@@ -91,7 +95,7 @@ export async function saveProject(_previous: FormState, form: FormData): Promise
       return { status: 'error', message: 'You do not have permission to edit this project.' };
     const saved = await context.supabase
       .from('projects')
-      .update(content.data)
+      .update({ ...content.data, highlights: undefined })
       .eq('id', id.data)
       .eq('updated_at', version.data)
       .select('id')
@@ -121,4 +125,53 @@ export async function saveProject(_previous: FormState, form: FormData): Promise
   revalidatePath('/dashboard/projects');
   revalidatePath(`/dashboard/projects/${projectId}`);
   redirect(`/dashboard/projects/${projectId}`);
+}
+
+export async function saveProjectHighlights(
+  projectId: string,
+  expectedHighlights: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const context = await requireAccess();
+  const id = z.uuid().safeParse(projectId);
+  const highlights = z.string().trim().max(2000).safeParse(form.get('highlights'));
+  if (!id.success || !highlights.success)
+    return { status: 'error', message: 'Enter up to 2,000 characters of highlights.' };
+
+  const existing = await context.supabase
+    .from('projects')
+    .select('organisation_id')
+    .eq('id', id.data)
+    .maybeSingle();
+  if (
+    existing.error ||
+    !existing.data ||
+    !canManageOrganisation(context, existing.data.organisation_id)
+  )
+    return { status: 'error', message: 'You do not have permission to edit this project.' };
+
+  const saved = await context.supabase
+    .from('projects')
+    .update({ highlights: highlights.data })
+    .eq('id', id.data)
+    .eq('highlights', expectedHighlights)
+    .select('id')
+    .maybeSingle();
+  if (saved.error)
+    return {
+      status: 'error',
+      message: 'The database could not save the highlights. Your edits are still in the form.',
+    };
+  if (!saved.data)
+    return {
+      status: 'error',
+      message:
+        'The saved highlights changed. Copy your edits before reloading to review the latest list.',
+    };
+
+  const path = `/dashboard/projects/${id.data}`;
+  revalidatePath(path, 'layout');
+  revalidatePath(path + '/highlights');
+  return { status: 'success', message: 'Project highlights saved.' };
 }

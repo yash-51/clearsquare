@@ -30,7 +30,7 @@ export function ProjectForm({
     contact_phone: project?.contact_phone ?? '',
     contact_email: project?.contact_email ?? '',
     whatsapp_phone: project?.whatsapp_phone ?? '',
-    highlights: project?.highlights ?? '',
+
     accent_color: project?.accent_color ?? '#255e4c',
     area_unit: project?.area_unit ?? 'sq_ft',
     show_prices: project?.show_prices ?? false,
@@ -120,20 +120,6 @@ export function ProjectForm({
               onChange={change}
             />
           </label>
-          <label className={styles.field}>
-            Project highlights
-            <textarea
-              name="highlights"
-              maxLength={2000}
-              rows={4}
-              value={String(values.highlights)}
-              onChange={change}
-              aria-describedby="highlights-help"
-            />
-            <span id="highlights-help" className={styles.help}>
-              One highlight per line. Include only confirmed project information.
-            </span>
-          </label>
           <fieldset className={styles.fieldset}>
             <legend>Entrance coordinates (optional)</legend>
             <p className={styles.help}>
@@ -168,6 +154,7 @@ export function ProjectForm({
           </fieldset>
         </div>
       </section>
+
       <section className={styles.panel}>
         <h2>Buyer contact</h2>
         <p>
