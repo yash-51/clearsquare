@@ -1,12 +1,18 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, type ReactNode } from 'react';
 import { INITIAL_FORM_STATE } from '@/features/auth/validation';
 import styles from '@/features/dashboard/workspace.module.css';
 import type { Project } from '@/lib/supabase/database.types';
 import { saveProjectControls } from './actions';
 
-export function ProjectControlsForm({ project }: { project: Project }) {
+export function ProjectControlsForm({
+  project,
+  children,
+}: {
+  project: Project;
+  children?: ReactNode;
+}) {
   const [state, action, pending] = useActionState(
     saveProjectControls.bind(null, project.id, project.updated_at),
     INITIAL_FORM_STATE,
@@ -42,18 +48,18 @@ export function ProjectControlsForm({ project }: { project: Project }) {
         </label>
       </section>
       <section className={styles.panel}>
-        <h2>Map testing</h2>
+        <h2>Project satellite imagery</h2>
         <label className={styles.checkField}>
           <input
             type="checkbox"
             name="map_disabled_for_testing"
             defaultChecked={project.map_disabled_for_testing}
           />
-          Disable satellite imagery for testing
+          Disable satellite imagery for everyone
         </label>
         <p>
-          Buyers and workspace users can still explore the layout. Satellite tiles stay off for
-          this project until you enable imagery again.
+          Applies to the live buyer map and workspace previews. The illustrated layout stays
+          available.
         </p>
       </section>
       {state.message && (
@@ -61,7 +67,9 @@ export function ProjectControlsForm({ project }: { project: Project }) {
           {state.message}
         </p>
       )}
+      {children}
       <div className={styles.formActions}>
+        <p>Saved project controls apply to the live buyer map on reload. No republish needed.</p>
         <button className={styles.primaryButton} disabled={pending}>
           {pending ? 'Saving…' : 'Save controls'}
         </button>

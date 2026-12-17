@@ -309,6 +309,15 @@
   font-size: 11px;
   line-height: 1.25;
 }
+@media (max-width: 760px) {
+  .viewer .actionDock[data-has-whatsapp='true'] {
+    padding-block: 3px;
+  }
+  .viewer .actionDock[data-has-whatsapp='true'] :is(.projectButton, .whatsappButton) {
+    min-height: 44px;
+    padding-block: 2px;
+  }
+}
 .viewer .actionDock .whatsappButton {
   background: #253a32;
   border-color: #466756;

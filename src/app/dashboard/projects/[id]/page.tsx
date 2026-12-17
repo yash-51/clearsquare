@@ -91,16 +91,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <h2>Project overview</h2>
         <p>{project.location_label || 'Location not added yet.'}</p>
         <p className={styles.preserveLines}>{project.description || 'No description added yet.'}</p>
-        {project.highlights && (
-          <ul>
-            {project.highlights
-              .split('\n')
-              .filter(Boolean)
-              .map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-          </ul>
-        )}
         <dl className={styles.detailsList}>
           <dt>Contact name</dt>
           <dd>{project.contact_name || 'Not supplied'}</dd>

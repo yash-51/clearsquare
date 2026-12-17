@@ -10,6 +10,17 @@
   display: flex;
   gap: 6px;
 }
+.localPreviewTools {
+  right: 16px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.localPreviewTools > * {
+  pointer-events: auto;
+}
+.localPreviewTools button[aria-pressed='true'] {
+  border-color: currentColor;
+}
 .tools button,
 .tools a,
 .assets button {

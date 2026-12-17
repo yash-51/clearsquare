@@ -34,21 +34,31 @@ export default async function PreviewPage({
         decorationUnavailable={decorationUnavailable}
       />
     );
+  const editorLink = isPlatformAdmin && (
+    <Link href={`/preview/projects/${id}/${revisionId}?editLayout=1`}>
+      Adjust layout on buyer map
+    </Link>
+  );
+  const previewKey = `${id}:${revisionId}:${Boolean(preview.sampleInventory)}`;
+  if (process.env.NODE_ENV === 'development') {
+    const { LocalPreviewViewer } = await import(
+      '@/features/viewer/components/local-preview-viewer'
+    );
+    return (
+      <LocalPreviewViewer key={previewKey} data={preview} mapAccess={mapAccess} previewIntro>
+        {editorLink}
+      </LocalPreviewViewer>
+    );
+  }
   return (
     <>
       <BuyerViewer
-        key={`${id}:${revisionId}:${Boolean(preview.sampleInventory)}`}
+        key={previewKey}
         data={preview}
         mapAccess={mapAccess}
         previewIntro
       />
-      {isPlatformAdmin && (
-        <div className={studio.tools}>
-          <Link href={`/preview/projects/${id}/${revisionId}?editLayout=1`}>
-            Adjust layout on buyer map
-          </Link>
-        </div>
-      )}
+      {editorLink && <div className={studio.tools}>{editorLink}</div>}
     </>
   );
 }

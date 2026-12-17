@@ -15,6 +15,10 @@ export default async function ProjectControlsPage({
   const { project, isPlatformAdmin } = await requireProject(id);
   if (!isPlatformAdmin) notFound();
 
+  const LocalPreviewControl =
+    process.env.NODE_ENV === 'development'
+      ? (await import('@/features/projects/local-preview-control')).LocalPreviewControl
+      : null;
   return (
     <>
       <div className={styles.pageHeading}>
@@ -30,7 +34,9 @@ export default async function ProjectControlsPage({
       {project.map_disabled_for_testing === undefined ? (
         <p className={styles.notice}>Project controls require database migration 046.</p>
       ) : (
-        <ProjectControlsForm key={project.updated_at} project={project} />
+        <ProjectControlsForm key={project.updated_at} project={project}>
+          {LocalPreviewControl && <LocalPreviewControl />}
+        </ProjectControlsForm>
       )}
     </>
   );
