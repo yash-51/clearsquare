@@ -1,9 +1,9 @@
 import { z } from 'zod';
+import { layoutSchema } from '@/features/layouts/validation';
 import {
   edgeMeasurementsSchema,
-  layoutSchema,
   validEdgeMeasurements,
-} from '@/features/layouts/validation';
+} from '@/features/layouts/edge-measurements';
 import { plotDimensionsSchema } from '@/features/layouts/dimensions';
 import { placementTransformSchema } from '@/features/alignment/visual-model';
 import { layoutDecorationSchema } from '@/features/viewer/layout-decoration';

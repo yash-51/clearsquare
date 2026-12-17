@@ -14,8 +14,8 @@ import {
   edgeMeasurementsSchema,
   validEdgeMeasurements,
   type EdgeMeasurement,
-  type PreparedLayout,
-} from '@/features/layouts/validation';
+} from '@/features/layouts/edge-measurements';
+import type { PreparedLayout } from '@/features/layouts/validation';
 import type { LayoutDecoration } from './layout-decoration';
 
 export type AreaUnit = Project['area_unit'];
