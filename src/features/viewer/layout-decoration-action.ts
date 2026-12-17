@@ -2,6 +2,7 @@ import 'server-only';
 
 import { z } from 'zod';
 import { requireProject } from '@/features/projects/access';
+import { polygonArea } from '@/lib/geometry';
 import { layoutExtent } from '@/features/alignment/layout-extent';
 import { layoutDecorationSchema, type LayoutDecoration } from './layout-decoration';
 import { roadMarkingFits } from './layout-linework';
@@ -47,16 +48,17 @@ export async function saveLayoutDecoration(
     return { error: 'Keep each road label inside the road it belongs to.' };
   const { minX, minY, width, height, longest } = layoutExtent(revision.data.local_features);
   const margin = longest * 0.15;
-  if (
-    input.data.decoration.placed.some(
-      ({ x, y }) =>
-        x < minX - margin ||
-        x > minX + width + margin ||
-        y < minY - margin ||
-        y > minY + height + margin,
-    )
-  )
+  const outside = ([x, y]: [number, number]) =>
+    x < minX - margin ||
+    x > minX + width + margin ||
+    y < minY - margin ||
+    y > minY + height + margin;
+  if (input.data.decoration.placed.some(({ x, y }) => outside([x, y])))
     return { error: 'Place assets on or near the layout.' };
+  if (
+    input.data.decoration.grassAreas?.some(({ ring }) => !polygonArea(ring) || ring.some(outside))
+  )
+    return { error: 'Draw each grass area on or near the layout.' };
 
   const result = await context.supabase
     .rpc('save_layout_decoration', {
@@ -94,8 +96,10 @@ export async function saveLayoutDecoration(
   )
     return {
       error:
-        'Supabase migration 043 is required to save these edits. Your draft was kept in this tab.',
+        'The current Supabase asset migration is required to save these edits. Your draft was kept in this tab.',
     };
+  if (result.error?.code === '22023' && result.error.message === 'Invalid grass area')
+    return { error: 'Grass outlines must enclose an area and cannot cross themselves.' };
   if (result.error || !result.data)
     return { error: 'Could not save the asset layout. Your draft is still in this tab.' };
   return { version: result.data };

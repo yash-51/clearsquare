@@ -1,5 +1,8 @@
-import type { Feature, FeatureCollection, Polygon } from 'geojson';
+import type { Feature, FeatureCollection, Point as GeoPoint, Polygon } from 'geojson';
 import type { Point } from '@/lib/geometry';
+import { canopySprite, type CanopySprite } from './tree-sprites';
+
+type CanopyStyle = 'standard' | 'broadleaf' | 'shrub';
 
 const roadsidePrefix = 'roadside:';
 export const roadsideTreeId = (index: number) => `${roadsidePrefix}${index}`;
@@ -62,8 +65,38 @@ export function treeVolume(
   seed: number,
   project: (point: Point) => Point,
   metresPerUnit: number,
+  style: CanopyStyle = 'standard',
 ): Feature<Polygon>[] {
   const height = radius * metresPerUnit * (2.05 + (seed % 4) * 0.13);
+  if (style !== 'standard') {
+    const isShrub = style === 'shrub';
+    const fullHeight = isShrub ? height * 0.72 : height;
+    const parts: Feature<Polygon>[] = [];
+    const add = (point: Point, width: number, base: number, top: number, color: string) => {
+      parts.push({
+        type: 'Feature',
+        properties: { color, base: base * fullHeight, height: top * fullHeight },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [canopy(point, radius * width, seed, 16).map(project)],
+        },
+      });
+    };
+    if (!isShrub) add(center, 0.11, 0, 0.56, '#6c5138');
+    for (let i = 0; i < 4; i++) {
+      const angle = seed * 0.81 + (i * Math.PI * 2) / 3;
+      const reach = i === 3 ? 0 : radius * 0.38;
+      const point: Point = [
+        center[0] + Math.cos(angle) * reach,
+        center[1] + Math.sin(angle) * reach,
+      ];
+      const lift = i === 3 ? 0.14 : (i % 2) * 0.06;
+      add(point, 0.55, isShrub ? 0 : 0.29 + lift, 0.62 + lift, '#376744');
+      add(point, 0.5, 0.62 + lift, 0.78 + lift, ['#65954c', '#53894c', '#76a455', '#6d9a51'][i]);
+      add(point, 0.31, 0.78 + lift, 0.86 + lift, '#89ae61');
+    }
+    return parts;
+  }
   const shrub = height < 2.5;
   const tiers = [
     { width: 0.11, low: 0, high: 0.57, color: '#715740' },
@@ -85,7 +118,11 @@ export function treeVolume(
 export function createTreeArtwork() {
   const trees: FeatureCollection<Polygon> = { type: 'FeatureCollection', features: [] };
   const treeVolumes: FeatureCollection<Polygon> = { type: 'FeatureCollection', features: [] };
-  return { trees, treeVolumes };
+  const treeSprites: FeatureCollection<GeoPoint, CanopySprite> = {
+    type: 'FeatureCollection',
+    features: [],
+  };
+  return { trees, treeVolumes, treeSprites };
 }
 
 export function addTree(
@@ -96,11 +133,18 @@ export function addTree(
   project: (point: Point) => Point,
   metresPerUnit = 0,
   editorId?: string,
+  style: CanopyStyle = 'standard',
 ) {
   const crown = treeCrown(center, radius, seed, project);
-  const volumes = metresPerUnit > 0 ? treeVolume(center, radius, seed, project, metresPerUnit) : [];
+  const volumes =
+    metresPerUnit > 0 ? treeVolume(center, radius, seed, project, metresPerUnit, style) : [];
   if (editorId)
     for (const part of [...crown, ...volumes]) part.properties = { ...part.properties, editorId };
+  if (style === 'broadleaf' && metresPerUnit > 0) {
+    const height = radius * metresPerUnit * (2.05 + (seed % 4) * 0.13);
+    artwork.treeSprites.features.push(canopySprite(project(center), height, seed));
+    for (const part of volumes) part.properties = { ...part.properties, canopySprite: true };
+  }
   artwork.trees.features.push(...crown);
   artwork.treeVolumes.features.push(...volumes);
 }

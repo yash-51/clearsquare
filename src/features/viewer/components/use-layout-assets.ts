@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { layoutExtent } from '@/features/alignment/layout-extent';
 import type { PlacementTransform } from '@/features/alignment/visual-model';
 import type { PreparedLayout } from '@/features/layouts/validation';
-import { polygonCentroid, type Point } from '@/lib/geometry';
+import { polygonArea, polygonCentroid, type Point } from '@/lib/geometry';
 import {
   defaultLayoutDecoration,
   layoutAssetCatalog,
+  grassAreaSchema,
+  maxGrassAreas,
+  maxGrassVertices,
   layoutDecorationSchema,
   maxPlacedLayoutAssets,
   roadLabelText,
@@ -29,7 +32,10 @@ import type { ViewerData } from '../model';
 import type { ViewerMapProps } from './viewer-map';
 
 type Section = 'roads' | 'trees' | 'objects';
-type Drawing = { kind: 'marking' | 'centre' | 'tree' | 'row' | 'label' | 'move'; points: Point[] };
+type Drawing = {
+  kind: 'marking' | 'centre' | 'tree' | 'row' | 'label' | 'move' | 'grass' | 'shrub';
+  points: Point[];
+};
 type Feedback = { error: boolean; text: string };
 type AssetSelection = NonNullable<ViewerMapProps['assetSelection']>;
 
@@ -285,6 +291,27 @@ export function useLayoutAssets(
       placeLabel(point);
       return;
     }
+    if (drawing.kind === 'shrub') {
+      if (capacity <= 0 || !onLayout(point) || !fitsBetweenObstacles(point, obstacles, clearance)) {
+        fail('Choose an open spot clear of plots and roads.');
+        return;
+      }
+      const id = crypto.randomUUID();
+      const [x, y] = point;
+      commit(
+        {
+          ...draft,
+          placed: [
+            ...draft.placed,
+            { id, kind, x, y, scale: 1, rotation: 0 },
+          ],
+        },
+        `${layoutAssetCatalog[kind]} added.`,
+      );
+      setSelectedId(id);
+      setDrawing(null);
+      return;
+    }
     if (drawing.kind === 'tree') {
       if (capacity <= 0) {
         fail('This layout has reached its placed asset limit.');
@@ -331,7 +358,9 @@ export function useLayoutAssets(
     }
     const last = points.at(-1);
     if (
-      points.length >= (drawing.kind === 'marking' ? 24 : 2) ||
+      (drawing.kind === 'grass' && !onLayout(point)) ||
+      points.length >=
+        (drawing.kind === 'grass' ? maxGrassVertices : drawing.kind === 'marking' ? 24 : 2) ||
       (last && Math.hypot(last[0] - point[0], last[1] - point[1]) < extent.longest * 0.0001)
     )
       return;
@@ -340,6 +369,24 @@ export function useLayoutAssets(
     setFeedback(null);
   }
   function finish() {
+    if (drawing?.kind === 'grass') {
+      const ring = [...points, points[0]];
+      const area = grassAreaSchema.safeParse({ id: crypto.randomUUID(), ring });
+      if (
+        !area.success ||
+        polygonArea(ring) <= 0 ||
+        (draft.grassAreas?.length ?? 0) >= maxGrassAreas
+      ) {
+        fail('Draw at least three distinct corners around an open area.');
+        return;
+      }
+      commit(
+        { ...draft, grassAreas: [...(draft.grassAreas ?? []), area.data] },
+        'Grass area added.',
+      );
+      setDrawing(null);
+      return;
+    }
     if (drawing?.kind === 'marking' || drawing?.kind === 'centre') {
       const path = drawing.kind === 'centre' ? centreMarking : points;
       if (!path || !roadMarkingFits(path, roadRings)) {
@@ -427,6 +474,10 @@ export function useLayoutAssets(
     });
   }
   function addObject() {
+    if (kind !== 'tree' && kind !== 'gate' && kind !== 'sign' && capacity > 0) {
+      start('shrub');
+      return;
+    }
     if (!objectStartRing || capacity <= 0) return;
     const [x, y] = polygonCentroid(objectStartRing);
     const id = crypto.randomUUID();
@@ -559,6 +610,14 @@ export function useLayoutAssets(
               }
               setTreeIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
             }
+            const target = draft.placed.find((asset) => asset.id === id);
+            if (
+              target?.kind === 'shrub' &&
+              !fitsBetweenObstacles(point, obstacles, clearance * target.scale)
+            ) {
+              fail('Keep shrub clusters clear of plots and roads.');
+              return;
+            }
             if (onLayout(point)) editObject(id, { x: point[0], y: point[1] });
           }
         : undefined,
@@ -569,17 +628,21 @@ export function useLayoutAssets(
           onPoint: addPoint,
           trees: drawing.kind === 'row' ? previewTrees : undefined,
           onMovePoint:
-            drawing.kind === 'row' || drawing.kind === 'marking' || drawing.kind === 'centre'
+            drawing.kind === 'row' ||
+            drawing.kind === 'marking' ||
+            drawing.kind === 'centre' ||
+            drawing.kind === 'grass'
               ? (index, point) => {
                   setSnapped(false);
-                  setDrawing(
-                    (current) =>
-                      current && {
-                        ...current,
-                        points: current.points.map((existing, i) =>
-                          i === index ? point : existing,
-                        ),
-                      },
+                  setDrawing((current) =>
+                    current && (current.kind !== 'grass' || onLayout(point))
+                      ? {
+                          ...current,
+                          points: current.points.map((existing, i) =>
+                            i === index ? point : existing,
+                          ),
+                        }
+                      : current,
                   );
                 }
               : undefined,
@@ -588,7 +651,9 @@ export function useLayoutAssets(
               ? i === 0
                 ? 'Drag tree row start'
                 : 'Drag tree row end'
-              : `Drag road marking point ${i + 1}`,
+              : drawing.kind === 'grass'
+                ? `Drag grass corner ${i + 1}`
+                : `Drag road marking point ${i + 1}`,
           ),
         }
       : undefined,

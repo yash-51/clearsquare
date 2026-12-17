@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
-import { layoutAssetCatalog } from '../layout-decoration';
+import { layoutAssetCatalog, maxGrassAreas } from '../layout-decoration';
 import type { useLayoutAssets } from './use-layout-assets';
 import styles from './buyer-layout-studio.module.css';
 
@@ -453,9 +453,52 @@ function TreeTools({ editor }: { editor: Editor }) {
 }
 
 function ObjectTools({ editor }: { editor: Editor }) {
-  const { draft, object, kind, capacity } = editor;
+  const { draft, drawing, object, kind, capacity } = editor;
+  if (drawing?.kind === 'grass')
+    return (
+      <>
+        <p>Click the corners of the grass area in order. Finish to close the outline.</p>
+        <button type="button" disabled={editor.points.length < 3} onClick={editor.finish}>
+          Finish grass area
+        </button>
+        <DrawingActions editor={editor} />
+      </>
+    );
+  if (drawing?.kind === 'shrub')
+    return (
+      <>
+        <p>Choose an open spot to place {layoutAssetCatalog[kind].toLowerCase()}.</p>
+        <DrawingActions editor={editor} />
+      </>
+    );
   return (
     <>
+      <button
+        type="button"
+        disabled={(draft.grassAreas?.length ?? 0) >= maxGrassAreas}
+        onClick={() => editor.start('grass')}
+      >
+        Draw grass area
+      </button>
+      {Boolean(draft.grassAreas?.length) && (
+        <details>
+          <summary>Grass areas</summary>
+          {draft.grassAreas?.map(({ id }, i) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() =>
+                editor.commit({
+                  ...draft,
+                  grassAreas: draft.grassAreas?.filter((area) => area.id !== id),
+                })
+              }
+            >
+              Remove grass area {i + 1}
+            </button>
+          ))}
+        </details>
+      )}
       <label>
         Asset type
         <select
@@ -474,7 +517,7 @@ function ObjectTools({ editor }: { editor: Editor }) {
         disabled={!editor.objectStartRing || capacity < 1}
         onClick={editor.addObject}
       >
-        Add to map
+        {kind === 'oak' ? 'Place oak' : kind === 'shrub' ? 'Place shrub cluster' : 'Add to map'}
       </button>
       {draft.placed.length > 0 && (
         <label>

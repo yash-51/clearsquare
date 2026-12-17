@@ -2,10 +2,17 @@ import { z } from 'zod';
 
 export const layoutAssetCatalog = {
   tree: 'Tree',
+  oak: 'Full-canopy oak (CC0)',
+  shrub: 'Shrub cluster',
+  periwinkle: 'Pink periwinkle',
+  dandelion: 'Yellow dandelion',
   gate: 'Entrance gate',
   sign: 'Site sign',
 } as const;
 export const maxPlacedLayoutAssets = 120;
+
+export const maxGrassAreas = 16;
+export const maxGrassVertices = 64;
 
 const layoutPoint = z.tuple([
   z.number().finite().min(-1e7).max(1e7),
@@ -27,7 +34,7 @@ export const roadLabelSchema = z.strictObject({
 export const placedLayoutAssetSchema = z
   .strictObject({
     id: z.uuid(),
-    kind: z.enum(['tree', 'gate', 'sign']),
+    kind: z.enum(['tree', 'oak', 'shrub', 'periwinkle', 'dandelion', 'gate', 'sign']),
     x: z.number().finite().min(-1e7).max(1e7),
     y: z.number().finite().min(-1e7).max(1e7),
     rotation: z.number().finite().min(-180).max(180),
@@ -35,8 +42,33 @@ export const placedLayoutAssetSchema = z
     treeRowId: z.uuid().optional(),
   })
   .refine((asset) => !asset.treeRowId || asset.kind === 'tree');
+export const grassAreaSchema = z.strictObject({
+  id: z.uuid(),
+  ring: z
+    .array(layoutPoint)
+    .min(4)
+    .max(maxGrassVertices + 1)
+    .refine((points) => {
+      const first = points[0],
+        last = points.at(-1);
+      return (
+        first &&
+        last &&
+        first[0] === last[0] &&
+        first[1] === last[1] &&
+        new Set(points.slice(0, -1).map(([x, y]) => x + ',' + y)).size === points.length - 1
+      );
+    }),
+});
+export type GrassArea = z.infer<typeof grassAreaSchema>;
+
 export const layoutDecorationSchema = z.strictObject({
   automaticTrees: z.boolean(),
+  grassAreas: z
+    .array(grassAreaSchema)
+    .max(maxGrassAreas)
+    .refine((areas) => new Set(areas.map(({ id }) => id)).size === areas.length)
+    .optional(),
   roadsideTreeEdits: z
     .record(
       z.string().regex(/^(0|[1-9]\d{0,3})$/),

@@ -1,10 +1,18 @@
 import { sahyadriInternalRoadKey } from '../sahyadri-approach';
-import { useMemo, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import { createPlanArtwork, createRoadsideArtwork, roadsideTreeMarkers } from '../plan-artwork';
 import { layoutRoadLabels, layoutRoadMarkings } from '../layout-linework';
 import { createAmenityAssets } from '../amenity-assets';
 import { createSitePresentation, matchesCrystalCity } from '../site-presentation';
 import { shreeGaneshArtworkGuide, shreeGaneshRoadLabelDirections } from '../shree-ganesh-artwork';
+import {
+  grassArtwork,
+  grassColor,
+  grassEdge,
+  grassHatchPath,
+  grassTexturePath,
+  landscapingLabel,
+} from '../grass-artwork';
 import { placedAssetArtwork } from '../placed-asset-artwork';
 import type { LayoutDecoration } from '../layout-decoration';
 import { planPalette as palette, type PlotStatusColors } from '../palette';
@@ -48,6 +56,8 @@ export function PlanFallback({
     originY: number;
   } | null>(null);
   const dragged = useRef(false);
+  const grassPattern = useId();
+  const grassTile = scene.labelSize * 12;
   const drawing = assetSelection?.drawing;
   const reverseRoadLabels = shreeGaneshRoadLabelDirections(data, decoration?.roadLabels);
   const artwork = useMemo(
@@ -79,6 +89,11 @@ export function PlanFallback({
     [artwork.lanes, decoration, scene.toSvg],
   );
   const facilities = useMemo(() => createAmenityAssets(data, scene.toSvg), [data, scene]);
+  const grass = useMemo(
+    () =>
+      decoration?.grassAreas?.length ? grassArtwork(decoration.grassAreas, scene.toSvg) : null,
+    [decoration, scene],
+  );
   const placed = useMemo(
     () =>
       decoration?.placed.length
@@ -110,6 +125,44 @@ export function PlanFallback({
             : undefined
         }
       >
+        {landscaping && grass && (
+          <defs>
+            <pattern
+              id={grassPattern}
+              patternUnits="userSpaceOnUse"
+              width={grassTile}
+              height={grassTile}
+            >
+              <image href={grassTexturePath} width={grassTile} height={grassTile} opacity={0.39} />
+            </pattern>
+            <pattern
+              id={`${grassPattern}-hatch`}
+              patternUnits="userSpaceOnUse"
+              width={scene.labelSize * 1.4}
+              height={scene.labelSize * 1.4}
+            >
+              <image
+                href={grassHatchPath}
+                width={scene.labelSize * 1.4}
+                height={scene.labelSize * 1.4}
+              />
+            </pattern>
+          </defs>
+        )}
+        {landscaping &&
+          grass?.surfaces.features.map((part) => (
+            <g key={part.id} pointerEvents="none">
+              <polygon
+                points={part.geometry.coordinates[0].map((point) => point.join(',')).join(' ')}
+                fill={grassColor}
+                stroke={grassEdge}
+              />
+              <polygon
+                points={part.geometry.coordinates[0].map((point) => point.join(',')).join(' ')}
+                fill={`url(#${grassPattern}-hatch)`}
+              />
+            </g>
+          ))}
         {scene.displayFeatures
           .filter((f) => f.kind !== 'boundary')
           .map((f) => (
@@ -159,6 +212,22 @@ export function PlanFallback({
           );
         })}
         <g pointerEvents="none">
+          {landscaping && grass?.label && (
+            <text
+              x={grass.label[0]}
+              y={grass.label[1]}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={scene.labelSize * 0.82}
+              fontWeight={650}
+              fill="#1d3a22"
+              stroke="#dee9cf"
+              strokeWidth={scene.labelSize * 0.15}
+              paintOrder="stroke"
+            >
+              {landscapingLabel}
+            </text>
+          )}
           {landscaping &&
             site.trees.features.map((f, i) => (
               <polygon

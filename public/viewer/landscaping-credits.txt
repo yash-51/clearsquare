@@ -1,0 +1,13 @@
+Leafy Grass by Charlotte Baglioni, Poly Haven, CC0. Resized and color graded.
+https://polyhaven.com/a/leafy_grass
+
+Jacaranda Tree by Rob Tuytel and Rico Cilliers, Poly Haven, CC0. The translucent atlas is an offline Three.js render from the source model, with its own foliage arranged around the existing trunk.
+https://polyhaven.com/a/jacaranda_tree
+https://polyhaven.com/license
+
+Oak Tree Large, TerrainTale, CC0 1.0. GLB original and Three.js canopy renders.
+https://terraintale.com/library/realistic-surfaces/oak-tree-large
+
+CC0 Three.js plant renders: Periwinkle Plant by Amal Kumar; Dandelion 01 by Rico Cilliers and Rob Tuytel.
+https://polyhaven.com/a/periwinkle_plant
+https://polyhaven.com/a/dandelion_01

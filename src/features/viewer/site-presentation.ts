@@ -2,6 +2,7 @@ import type { FeatureCollection, LineString } from 'geojson';
 import geometry from '@/fixtures/crystal-city-geometry.json';
 import type { Point } from '@/lib/geometry';
 import type { ViewerData } from './model';
+import { usesShivShrustiTrees } from './shivshrusti-landscaping';
 import { insideRing } from './landscape-geometry';
 import { addTree, canopy, createTreeArtwork } from './tree-artwork';
 
@@ -30,6 +31,7 @@ export function createSitePresentation(
   metresPerUnit = 0,
 ) {
   const crystal = matchesCrystalCity(data);
+  const broadleaf = usesShivShrustiTrees(data);
   const supplied = data.features.find((f) => f.kind === 'boundary')?.ring;
   const ring: Point[] = (supplied ?? (crystal ? geometry.outline : [])).map(([x, y]) => [x, y]);
   const outline: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
@@ -66,7 +68,8 @@ export function createSitePresentation(
       point[0] + normal[0] * radius * 1.8,
       point[1] + normal[1] * radius * 1.8,
     ];
-    const crown = canopy(center, radius, count);
+    const crownRadius = radius * (broadleaf ? 1.32 : 1);
+    const crown = canopy(center, crownRadius, count);
     // Preserve road approaches and keep all decorative crowns outside the parcel envelope.
     if (
       crown.some(
@@ -76,7 +79,16 @@ export function createSitePresentation(
       )
     )
       continue;
-    addTree(planting, center, radius * (0.86 + (count % 4) * 0.065), count, project, metresPerUnit);
+    addTree(
+      planting,
+      center,
+      crownRadius * (0.86 + (count % 4) * 0.065),
+      count,
+      project,
+      metresPerUnit,
+      undefined,
+      broadleaf ? 'broadleaf' : 'standard',
+    );
   }
   return { outline, ...planting };
 }

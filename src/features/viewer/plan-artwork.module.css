@@ -1,3 +1,16 @@
+.landscaping {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: #f7fae8;
+  background: #29352de8;
+  border: 1px solid #bcae784d;
+  font:
+    600 10px/1.35 system-ui,
+    sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+}
 .road,
 .amenity {
   display: block;

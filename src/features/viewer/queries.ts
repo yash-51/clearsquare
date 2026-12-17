@@ -9,6 +9,7 @@ import { mapPreviewBudget } from '@/features/maps/budget';
 import { isGoogleMapsConfigured } from '@/features/maps/server';
 import type { ViewerMapAccess } from './map-access';
 import { layoutDecorationSchema } from './layout-decoration';
+import { shivShrustiDecoration } from './shivshrusti-landscaping';
 export async function getPrivateViewer(
   projectId: string,
   revisionId: string,
@@ -168,6 +169,7 @@ export async function getPrivateViewer(
     prices.data!,
   );
   if (parsedDecoration.success) data.layoutDecoration = parsedDecoration.data;
+  data.layoutDecoration = shivShrustiDecoration(data);
   const editor = editorEnabled
     ? {
         projectId,

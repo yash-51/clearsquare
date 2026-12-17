@@ -37,6 +37,9 @@ import type { SatelliteTile } from '@/features/maps/tile-transport';
 import { isAllowedTile, MIN_PREVIEW_ZOOM } from '@/features/maps/preview-model';
 import type { Point } from '@/lib/geometry';
 import { placedAssetArtwork } from '../placed-asset-artwork';
+import { grassArtwork, landscapingLabel } from '../grass-artwork';
+import { GrassSurface } from './grass-surface';
+import artworkStyles from '../plan-artwork.module.css';
 import { PlacedAssetsLayer } from './placed-assets-layer';
 import { useMapIntro } from './use-map-intro';
 import introStyles from './map-intro.module.css';
@@ -169,6 +172,10 @@ export default function ViewerMap({
   const editingPlacement = Boolean(placementEdit?.onMove);
   const placementOpacity = placementEdit?.opacity ?? 1;
   const fittedEditorSite = useRef(false);
+  const grass = useMemo(
+    () => decoration?.grassAreas?.length ? grassArtwork(decoration.grassAreas, scene.toDisplay) : null,
+    [decoration, scene],
+  );
   const placedArtwork = useMemo(
     () => decoration?.placed.length
       ? placedAssetArtwork(decoration.placed, scene.toDisplay, scene.metresPerUnit, geometry.coordinates.yAxis)
@@ -628,6 +635,7 @@ export default function ViewerMap({
             keyboard
             style={{ width: '100%', height: '100%' }}
           >
+            {landscaping && grass && <GrassSurface surfaces={grass.surfaces} />}
             <Source id="plan-roads" type="geojson" data={scene.roads}>
               <Layer id="plan-roads-fill" type="fill"
                 paint={{ 'fill-color': palette.road, 'fill-opacity': placementOpacity }} />
@@ -707,6 +715,11 @@ export default function ViewerMap({
               landscaping={landscaping}
               perspective={perspective}
             />
+            {landscaping && grass?.label && (
+              <Marker longitude={grass.label[0]} latitude={grass.label[1]} anchor="center">
+                <span className={artworkStyles.landscaping}>{landscapingLabel}</span>
+              </Marker>
+            )}
             {landscaping && placedArtwork && (
               <PlacedAssetsLayer artwork={placedArtwork} perspective={perspective} />
             )}

@@ -4,6 +4,7 @@ import { createPublicSupabaseClient } from '@/lib/supabase/public';
 import { publicSnapshotSchema } from './model';
 import { inventorySnapshotSchema, mergeInventory } from '@/features/viewer/live-inventory-model';
 import type { ViewerData } from '@/features/viewer/model';
+import { shivShrustiDecoration } from '@/features/viewer/shivshrusti-landscaping';
 import { phaseTwoPlacementSchema, supportsPhaseTwo } from '@/features/viewer/phase-two-placement';
 import { observeOperation } from '@/features/operations/observations';
 export async function readPublicSnapshot(publicId: string) {
@@ -18,7 +19,9 @@ export async function readPublicSnapshot(publicId: string) {
 export async function getPublicViewer(publicId: string, recordAvailability: boolean) {
   const snapshot = await readPublicSnapshot(publicId);
   if (!snapshot) return null;
-  const placement = snapshot.data.buyerVisibility?.mapDisabledForTesting ? null : snapshot.placement;
+  const placement = snapshot.data.buyerVisibility?.mapDisabledForTesting
+    ? null
+    : snapshot.placement;
   const client = createPublicSupabaseClient();
   const edition = {
     public_key: publicId,
@@ -47,6 +50,7 @@ export async function getPublicViewer(publicId: string, recordAvailability: bool
       observeOperation(publicId, snapshot.publicationId, 'availability', 'unavailable');
     throw error;
   }
+  data.layoutDecoration = shivShrustiDecoration(data);
   if (recordAvailability) observeOperation(publicId, snapshot.publicationId, 'availability', 'ok');
   return {
     data,
