@@ -18,7 +18,8 @@ export async function reserveFile(
   const mime = fileMime(value.name, value.kind);
   if (!mime)
     return {
-      error: 'Use PDF/DWG/DXF for source plans, PDF for documents, or JPG/PNG/WebP for photos.',
+      error:
+        'Use PDF/DWG/DXF for source plans, PDF/JPG/PNG/WebP for documents, or JPG/PNG/WebP for photos.',
     };
   const id = crypto.randomUUID();
   const result = await supabase.from('project_files').insert({
@@ -84,6 +85,36 @@ export async function changeFile(_previous: FormState, form: FormData): Promise<
   if (result.error || !file || !canManageOrganisation(context, file.organisation_id))
     return { status: 'error', message: 'File access denied.' };
   const operation = form.get('operation');
+  if (operation === 'delete') {
+    if (!file.archived_at || form.get('confirm_delete') !== 'on')
+      return { status: 'error', message: 'Archive the file and confirm permanent deletion first.' };
+    const deleted = await context.supabase.rpc('delete_archived_project_file', {
+      file_id: file.id,
+    });
+    if (deleted.error) {
+      if (deleted.error.code === '55000')
+        return { status: 'error', message: 'Republish without this file before deleting it.' };
+      if (deleted.error.code === '23503')
+        return { status: 'error', message: 'This file is used by a layout revision.' };
+      return { status: 'error', message: 'The file could not be deleted.' };
+    }
+    revalidatePath(`/dashboard/projects/${file.project_id}/files`);
+    return {
+      status: 'success',
+      message: 'File deleted. Its upload is queued for storage cleanup.',
+    };
+  }
+  if (operation === 'move-image') {
+    if (file.kind === 'source' || !file.mime_type.startsWith('image/'))
+      return { status: 'error', message: 'Only buyer images can move between sections.' };
+    const changed = await context.supabase.rpc('move_buyer_image', {
+      file_id: file.id,
+      target_kind: file.kind === 'photo' ? 'document' : 'photo',
+    });
+    if (changed.error) return { status: 'error', message: 'The image could not be moved.' };
+    revalidatePath(`/dashboard/projects/${file.project_id}/files`);
+    return { status: 'success', message: 'Image moved. Republish to update the buyer page.' };
+  }
   if (operation === 'archive' || operation === 'restore') {
     const changed = await context.supabase.rpc('archive_project_file', {
       file_id: file.id,
@@ -113,6 +144,24 @@ export async function changeFile(_previous: FormState, form: FormData): Promise<
   revalidatePath(`/dashboard/projects/${file.project_id}/files`);
   return { status: 'success', message: 'File updated.' };
 }
+export async function moveProjectPhoto(
+  projectId: string,
+  fileId: string,
+  direction: -1 | 1,
+  _previous: FormState,
+): Promise<FormState> {
+  const { supabase } = await requireProject(projectId, true);
+  const { error } = await supabase.rpc('move_project_photo', {
+    target_project: projectId,
+    file_id: fileId,
+    direction,
+  });
+  if (error)
+    return { status: 'error', message: 'The photo could not be moved. Refresh and try again.' };
+  revalidatePath(`/dashboard/projects/${projectId}/files`);
+  return { status: 'success', message: 'Photo order updated.' };
+}
+
 export async function getFileDownload(id: string): Promise<{ url?: string; error?: string }> {
   if (!z.uuid().safeParse(id).success) return { error: 'Invalid file.' };
   const { supabase } = await requireSession();

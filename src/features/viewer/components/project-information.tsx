@@ -9,7 +9,7 @@ import { ProjectMenu, type ProjectSection } from './project-menu';
 import { NearbyPlaces } from './nearby-places';
 import type { Bounds } from '@/features/maps/preview-model';
 import { AmenityList } from './amenity-list';
-import { ProjectPhotos } from './project-photos';
+import { BrochurePhoto, ProjectPhotos } from './project-photos';
 export function ProjectInformation({
   data,
   nearbyMapBounds,
@@ -70,14 +70,23 @@ export function ProjectInformation({
         <div className={styles.assets}>
           {data.assets
             .filter((f) => f.kind === 'document')
-            .map((asset) => (
-              <AssetCard
-                key={asset.id}
-                asset={asset}
-                projectId={project.id}
-                publicId={data.publication?.publicId}
-              />
-            ))}
+            .map((asset) =>
+              asset.mime_type.startsWith('image/') ? (
+                <BrochurePhoto
+                  key={asset.id}
+                  photo={asset}
+                  projectId={project.id}
+                  publicId={data.publication?.publicId}
+                />
+              ) : (
+                <AssetCard
+                  key={asset.id}
+                  asset={asset}
+                  projectId={project.id}
+                  publicId={data.publication?.publicId}
+                />
+              ),
+            )}
           {!data.assets.some((f) => f.kind === 'document') && (
             <p className={styles.empty}>No {infoTab} selected for buyer display yet.</p>
           )}

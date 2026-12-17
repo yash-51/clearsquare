@@ -92,3 +92,15 @@
   outline: 2px solid #f3cb76;
   outline-offset: 2px;
 }
+
+.brochure {
+  margin: 0;
+}
+
+.brochure figcaption {
+  padding: 10px 12px;
+  border-top: 1px solid #ffffff24;
+  color: #c9c5bf;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}

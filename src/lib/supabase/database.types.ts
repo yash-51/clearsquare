@@ -542,6 +542,9 @@ export type Database = {
         Returns: undefined;
       };
       complete_project_file: { Args: { file_id: string }; Returns: undefined };
+      delete_archived_project_file: { Args: { file_id: string }; Returns: undefined };
+      move_project_photo: { Args: { target_project: string; file_id: string; direction: number }; Returns: undefined };
+      move_buyer_image: { Args: { file_id: string; target_kind: string }; Returns: undefined };
       archive_project_file: { Args: { file_id: string; archive: boolean }; Returns: undefined };
       create_organisation: { Args: { organisation_name: string }; Returns: string };
       reserve_invitation: {

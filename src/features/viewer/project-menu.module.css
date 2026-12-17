@@ -16,8 +16,28 @@
   background: linear-gradient(115deg, #464647, #29292a) !important;
   border: 1px solid #cccbc730 !important;
 }
-.gallery > svg:first-child {
+.galleryThumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(56px, 15vw, 76px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #242425;
   color: var(--viewer-accent);
+}
+.galleryThumbnail img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.galleryThumbnail img[data-ready='true'] {
+  opacity: 1;
 }
 .gallery > svg:last-child {
   margin-left: auto;

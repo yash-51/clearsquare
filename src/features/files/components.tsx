@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import type { ProjectFile } from '@/lib/supabase/database.types';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { INITIAL_FORM_STATE } from '@/features/auth/validation';
-import { reserveFile, finishFile, changeFile, getFileDownload } from './actions';
+import { reserveFile, finishFile, changeFile, getFileDownload, moveProjectPhoto } from './actions';
 import { fileSelectionError, type FileKind } from './validation';
 import styles from '@/features/dashboard/workspace.module.css';
 export function UploadForm({
@@ -94,7 +94,7 @@ export function UploadForm({
           >
             <option value="source">Layout source (PDF / DWG / DXF)</option>
             <option value="photo">Project photo (JPG / PNG / WebP)</option>
-            <option value="document">Buyer document or brochure (PDF)</option>
+            <option value="document">Buyer document or brochure (PDF / JPG / PNG / WebP)</option>
           </select>
         </label>
       )}
@@ -121,7 +121,7 @@ export function UploadForm({
               ? '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
               : kind === 'source'
                 ? '.pdf,application/pdf,.dwg,.dxf'
-                : '.pdf,application/pdf'
+                : '.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp'
           }
         />
       </label>
@@ -172,11 +172,56 @@ export function FileDownload({ id }: { id: string }) {
     </>
   );
 }
+export function PhotoOrderControls({
+  file,
+  first,
+  last,
+}: {
+  file: ProjectFile;
+  first: boolean;
+  last: boolean;
+}) {
+  const [earlier, moveEarlier, earlierPending] = useActionState(
+    moveProjectPhoto.bind(null, file.project_id, file.id, -1),
+    INITIAL_FORM_STATE,
+  );
+  const [later, moveLater, laterPending] = useActionState(
+    moveProjectPhoto.bind(null, file.project_id, file.id, 1),
+    INITIAL_FORM_STATE,
+  );
+  const pending = earlierPending || laterPending;
+  return (
+    <form className={styles.form}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <button
+          formAction={moveEarlier}
+          className={styles.secondaryButton}
+          disabled={first || pending}
+          aria-label={`Move ${file.original_name} earlier`}
+        >
+          ↑ Move earlier
+        </button>
+        <button
+          formAction={moveLater}
+          className={styles.secondaryButton}
+          disabled={last || pending}
+          aria-label={`Move ${file.original_name} later`}
+        >
+          ↓ Move later
+        </button>
+      </div>
+      {earlier.status === 'error' && <p role="alert">{earlier.message}</p>}
+      {later.status === 'error' && <p role="alert">{later.message}</p>}
+    </form>
+  );
+}
+
 export function FileDetailsForm({ file }: { file: ProjectFile }) {
   const [state, action, pending] = useActionState(changeFile, INITIAL_FORM_STATE);
   const [caption, setCaption] = useState(file.caption);
   const [order, setOrder] = useState(String(file.sort_order));
   const [buyer, setBuyer] = useState(file.publish_requested);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <form onReset={(event) => event.preventDefault()} action={action} className={styles.form}>
       <input name="file_id" type="hidden" value={file.id} />
@@ -191,17 +236,21 @@ export function FileDetailsForm({ file }: { file: ProjectFile }) {
               onChange={(e) => setCaption(e.target.value)}
             />
           </label>
-          <label className={styles.field}>
-            Display order
-            <input
-              type="number"
-              name="sort_order"
-              min={0}
-              max={10000}
-              value={order}
-              onChange={(e) => setOrder(e.target.value)}
-            />
-          </label>
+          {file.kind === 'photo' ? (
+            <input type="hidden" name="sort_order" value={file.sort_order} />
+          ) : (
+            <label className={styles.field}>
+              Display order
+              <input
+                type="number"
+                name="sort_order"
+                min={0}
+                max={10000}
+                value={order}
+                onChange={(e) => setOrder(e.target.value)}
+              />
+            </label>
+          )}
           {file.kind !== 'source' && (
             <label className={styles.checkField}>
               <input
@@ -214,6 +263,16 @@ export function FileDetailsForm({ file }: { file: ProjectFile }) {
             </label>
           )}
           <p className={styles.help}>This choice does not make the file public.</p>
+          {file.kind !== 'source' && file.mime_type.startsWith('image/') && (
+            <button
+              name="operation"
+              value="move-image"
+              className={styles.secondaryButton}
+              disabled={pending}
+            >
+              {file.kind === 'photo' ? 'Move to Brochure & documents' : 'Move to Project gallery'}
+            </button>
+          )}
           <button
             name="operation"
             value="save"
@@ -232,6 +291,28 @@ export function FileDetailsForm({ file }: { file: ProjectFile }) {
       >
         {pending ? 'Updating…' : file.archived_at ? 'Restore file' : 'Archive file'}
       </button>
+      {file.archived_at && (
+        <>
+          <label className={styles.checkField}>
+            <input
+              type="checkbox"
+              name="confirm_delete"
+              checked={confirmDelete}
+              onChange={(event) => setConfirmDelete(event.target.checked)}
+              disabled={pending}
+            />
+            Permanently delete this upload. It won’t be available when restoring older editions.
+          </label>
+          <button
+            name="operation"
+            value="delete"
+            className={styles.secondaryButton}
+            disabled={pending || !confirmDelete}
+          >
+            Delete permanently
+          </button>
+        </>
+      )}
       {state.message && (
         <p
           role={state.status === 'error' ? 'alert' : 'status'}

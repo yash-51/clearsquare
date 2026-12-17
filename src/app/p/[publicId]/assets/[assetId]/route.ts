@@ -25,7 +25,7 @@ export async function GET(
       headers: {
         ...headers,
         'Content-Type': asset.mime_type,
-        'Content-Disposition': `${asset.kind === 'document' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(asset.original_name)}`,
+        'Content-Disposition': `${asset.mime_type === 'application/pdf' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(asset.original_name)}`,
       },
     });
   } catch {

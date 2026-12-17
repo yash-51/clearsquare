@@ -6,11 +6,11 @@ import {
   Images,
   Info,
   MapPin,
-  Navigation,
   Trees,
 } from 'lucide-react';
 import type { ViewerData } from '../model';
 import styles from '../project-menu.module.css';
+import { ProjectPhoto } from './project-photos';
 import { getSiteContext } from '../site-context';
 
 export type ProjectSection =
@@ -23,13 +23,27 @@ export function ProjectMenu({
   data: ViewerData;
   onSection: (section: ProjectSection) => void;
 }) {
-  const photos = data.assets.filter((file) => file.kind === 'photo').length;
+  const projectPhotos = data.assets.filter((file) => file.kind === 'photo');
+  const photos = projectPhotos.length;
+  const coverPhoto = projectPhotos[0];
   const documents = data.assets.filter((file) => file.kind === 'document').length;
   const context = getSiteContext(data);
   return (
     <div className={styles.menu}>
       <button className={styles.gallery} onClick={() => onSection('photos')}>
-        <Images size={32} strokeWidth={1.3} />
+        <span className={styles.galleryThumbnail} aria-hidden="true">
+          <Images size={32} strokeWidth={1.3} />
+          {coverPhoto && (
+            <ProjectPhoto
+              key={coverPhoto.id}
+              photo={coverPhoto}
+              position={0}
+              projectId={data.project.id}
+              publicId={data.publication?.publicId}
+              thumbnail
+            />
+          )}
+        </span>
         <span>
           <strong>Project gallery</strong>
           <small>
@@ -102,12 +116,7 @@ export function ProjectMenu({
           <a href={data.project.directionsUrl} target="_blank" rel="noopener noreferrer">
             Directions <ArrowUpRight size={14} />
           </a>
-        ) : (
-          <small>
-            <Navigation size={12} />
-            Entrance awaiting confirmation
-          </small>
-        )}
+        ) : null}
       </footer>
     </div>
   );

@@ -24,7 +24,7 @@ export async function getPreviewAsset(
     .createSignedUrl(
       `${file.organisation_id}/${file.project_id}/${file.id}`,
       60,
-      file.kind === 'document' ? { download: file.original_name } : undefined,
+      file.mime_type === 'application/pdf' ? { download: file.original_name } : undefined,
     );
   return signed.error
     ? { error: 'File could not be opened. Please try again.' }

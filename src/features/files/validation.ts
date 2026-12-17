@@ -15,7 +15,7 @@ export const fileRequestSchema = z.object({
 export function fileMime(name: string, kind: z.infer<typeof fileKindSchema>): string | null {
   const extension = name.split('.').pop()?.toLowerCase();
   if (extension === 'pdf' && kind !== 'photo') return 'application/pdf';
-  if (kind === 'photo')
+  if (kind === 'photo' || kind === 'document')
     return (
       (
         { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as Record<
@@ -34,7 +34,7 @@ export function fileSelectionError(file: { name: string; size: number }, kind: F
     return kind === 'source'
       ? 'Choose a source plan in PDF, DWG or DXF format.'
       : kind === 'document'
-        ? 'Choose a PDF document or brochure.'
+        ? 'Choose a PDF, JPG, PNG or WebP document or brochure.'
         : 'Choose a JPG, PNG or WebP photo.';
   return null;
 }

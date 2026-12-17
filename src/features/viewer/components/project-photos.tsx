@@ -93,16 +93,39 @@ export function ProjectPhotos({ data, visible }: { data: ViewerData; visible: bo
   );
 }
 
-function ProjectPhoto({
+export function BrochurePhoto({
+  photo,
+  projectId,
+  publicId,
+}: {
+  photo: ViewerAsset;
+  projectId: string;
+  publicId?: string;
+}) {
+  return (
+    <figure className={`${styles.gallery} ${styles.brochure}`}>
+      <div className={styles.stage}>
+        <div className={styles.slide}>
+          <ProjectPhoto photo={photo} position={0} projectId={projectId} publicId={publicId} />
+        </div>
+      </div>
+      {photo.caption && <figcaption>{photo.caption}</figcaption>}
+    </figure>
+  );
+}
+
+export function ProjectPhoto({
   photo,
   position,
   projectId,
   publicId,
+  thumbnail = false,
 }: {
   photo: ViewerAsset;
   position: number;
   projectId: string;
   publicId?: string;
+  thumbnail?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string>();
@@ -133,7 +156,12 @@ function ProjectPhoto({
       {url && status !== 'error' && (
         <img
           src={url}
-          alt={photo.caption || `Project photo ${position + 1}`}
+          alt={
+            thumbnail
+              ? ''
+              : photo.caption ||
+                (photo.kind === 'document' ? 'Brochure image' : `Project photo ${position + 1}`)
+          }
           loading="eager"
           decoding="async"
           draggable={false}
@@ -142,7 +170,7 @@ function ProjectPhoto({
           onError={() => setStatus('error')}
         />
       )}
-      {status !== 'ready' && (
+      {!thumbnail && status !== 'ready' && (
         <div className={styles.placeholder}>
           <ImageIcon size={25} aria-hidden="true" />
           {status === 'error' ? (
