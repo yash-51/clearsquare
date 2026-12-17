@@ -1,11 +1,12 @@
 import { Bookmark, MessageCircle } from 'lucide-react';
 import { areaLabels, areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
-import { roadShareAreaLabel } from '../project-plot-areas';
 import { inventoryLabels, inventoryTime } from '@/features/inventory/model';
+import { PlotOutline } from './plot-outline';
 import styles from '../viewer.module.css';
 
 export function PlotDetails({
   plot,
+  yAxis,
   statusVisible = true,
   enquiriesVisible = true,
   sampleInventory = false,
@@ -17,6 +18,7 @@ export function PlotDetails({
   onEnquire,
 }: {
   plot: ViewerPlot;
+  yAxis: 'up' | 'down';
   statusVisible?: boolean;
   enquiriesVisible?: boolean;
   sampleInventory?: boolean;
@@ -31,7 +33,7 @@ export function PlotDetails({
     <>
       <div className={styles.plotMetrics}>
         <div>
-          <small>{unit === 'are' ? roadShareAreaLabel : 'Source area'}</small>
+          <small>Area</small>
           <strong>{areaText(plot, unit)}</strong>
         </div>
         {statusVisible && (
@@ -43,6 +45,14 @@ export function PlotDetails({
       </div>
       <dl className={styles.plotDimensions}>
         <dt>Dimensions from the plan</dt>
+        <dd>
+          <PlotOutline
+            ring={plot.ring}
+            label={plot.label}
+            yAxis={yAxis}
+            edgeMeasurements={plot.edgeMeasurements}
+          />
+        </dd>
         <dd>{plot.sourceDimensions || 'Dimensions unavailable'}</dd>
       </dl>
       {netAreaSqFt !== undefined && (

@@ -10,7 +10,12 @@ import type {
 } from '@/lib/supabase/database.types';
 import { priceText } from '@/features/inventory/pricing-model';
 import type { Point } from '@/lib/geometry';
-import type { PreparedLayout } from '@/features/layouts/validation';
+import {
+  edgeMeasurementsSchema,
+  validEdgeMeasurements,
+  type EdgeMeasurement,
+  type PreparedLayout,
+} from '@/features/layouts/validation';
 import type { LayoutDecoration } from './layout-decoration';
 
 export type AreaUnit = Project['area_unit'];
@@ -24,6 +29,7 @@ export type ViewerPlot = {
   sourceArea: number | null;
   sourceUnit: AreaUnit;
   sourceDimensions?: string;
+  edgeMeasurements?: EdgeMeasurement[];
   note: string;
   status: import('@/features/inventory/model').InventoryStatus;
   askingPrice?: string;
@@ -35,7 +41,12 @@ export type ViewerAsset = Pick<
   'id' | 'kind' | 'caption' | 'original_name' | 'mime_type'
 >;
 export type ViewerData = {
-  buyerVisibility?: { status: boolean; enquiries: boolean; introAnimation?: boolean; mapDisabledForTesting?: boolean };
+  buyerVisibility?: {
+    status: boolean;
+    enquiries: boolean;
+    introAnimation?: boolean;
+    mapDisabledForTesting?: boolean;
+  };
   layoutDecoration?: LayoutDecoration;
   publication?: { publicId: string; editionId: string };
   sampleInventory?: boolean;
@@ -78,6 +89,13 @@ export type ViewerData = {
   >[];
   assets: ViewerAsset[];
 };
+
+function readEdgeMeasurements(layout: PreparedLayout, plot: PlotGeometry) {
+  const source = layout.plots.find((item) => item.label.trim() === plot.label);
+  if (!source || JSON.stringify(source.ring) !== JSON.stringify(plot.local_geometry)) return;
+  const parsed = edgeMeasurementsSchema.safeParse(source.edge_measurements);
+  if (parsed.success && validEdgeMeasurements(parsed.data, plot.local_geometry)) return parsed.data;
+}
 
 /** Explicit boundary between private workspace rows and the presentation component. */
 export function buildViewerData(
@@ -151,6 +169,7 @@ export function buildViewerData(
         sourceArea: p.source_area,
         sourceUnit: p.area_unit,
         sourceDimensions: p.source_dimensions || undefined,
+        edgeMeasurements: readEdgeMeasurements(revision.local_features, p),
         note: p.note,
         status: inventoryByPlot.get(p.plot_id)?.status ?? 'unknown',
         askingPrice: priceText(project.show_prices ? pricesByPlot.get(p.plot_id) : undefined),

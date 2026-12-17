@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { layoutSchema } from '@/features/layouts/validation';
+import {
+  edgeMeasurementsSchema,
+  layoutSchema,
+  validEdgeMeasurements,
+} from '@/features/layouts/validation';
 import { plotDimensionsSchema } from '@/features/layouts/dimensions';
 import { placementTransformSchema } from '@/features/alignment/visual-model';
 import { layoutDecorationSchema } from '@/features/viewer/layout-decoration';
@@ -46,18 +50,25 @@ export const publicSnapshotSchema = z.object({
     features: layoutSchema.shape.features,
     plots: z
       .array(
-        z.object({
-          id: z.uuid(),
-          label: z.string(),
-          aliases: z.array(z.string()),
-          kind: z.enum(['plot', 'group']),
-          ring: z.array(z.tuple([z.number(), z.number()])),
-          sourceArea: z.number().nullable(),
-          sourceUnit: z.enum(['sq_ft', 'sq_yd', 'sq_m']),
-          sourceDimensions: plotDimensionsSchema.optional(),
-          note: z.literal(''),
-          status: z.literal('unknown'),
-        }),
+        z
+          .object({
+            id: z.uuid(),
+            label: z.string(),
+            aliases: z.array(z.string()),
+            kind: z.enum(['plot', 'group']),
+            ring: z.array(z.tuple([z.number(), z.number()])),
+            sourceArea: z.number().nullable(),
+            sourceUnit: z.enum(['sq_ft', 'sq_yd', 'sq_m']),
+            sourceDimensions: plotDimensionsSchema.optional(),
+            edgeMeasurements: edgeMeasurementsSchema.optional(),
+            note: z.literal(''),
+            status: z.literal('unknown'),
+          })
+          .refine(
+            (plot) =>
+              !plot.edgeMeasurements || validEdgeMeasurements(plot.edgeMeasurements, plot.ring),
+            { path: ['edgeMeasurements'] },
+          ),
       )
       .min(1)
       .max(500),

@@ -49,6 +49,11 @@ export function LayoutImportForm({
         The PDF/CAD source is uploaded above. This next picker accepts prepared JSON plot geometry,
         not PDF files. For the supplied Crystal City PDF, you can load the example below instead.
       </p>
+      <p className={styles.help}>
+        Optional plot edge measurements use edge_measurements, with from and to as zero-based ring
+        indices and measure as the plan text. Follow the ring order and skip the repeated closing
+        point.
+      </p>
       <label className={styles.field}>
         Prepared plot layout (.json only)
         <input

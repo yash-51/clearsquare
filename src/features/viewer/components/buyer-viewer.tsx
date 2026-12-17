@@ -317,11 +317,10 @@ export default function BuyerViewer({
         selectedCard={
           !overlay && showPlotCard && selected ? (
             <PlotCard
+              yAxis={data.coordinates.yAxis}
               plot={selected}
               unit={displayAreaUnit}
               statusVisible={statusVisible}
-              saved={saved.includes(selected.id)}
-              onSave={() => toggleSaved(selected.id)}
               onClose={() => setShowPlotCard(false)}
               onDetails={() => setOverlay('plot')}
             />
@@ -518,6 +517,7 @@ export default function BuyerViewer({
           )}
           {overlay === 'plot' && selected && (
             <PlotDetails
+              yAxis={data.coordinates.yAxis}
               statusVisible={statusVisible}
               enquiriesVisible={enquiriesVisible}
               plot={selected}

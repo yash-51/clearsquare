@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { readQuery } from '@/lib/supabase/read-query';
 import { readProject } from '@/features/projects/read-project';
 import { buildViewerData } from './model';
+import { parseLayout } from '@/features/layouts/validation';
+import edgeExample from '@/fixtures/sahyadri-edge-examples.json';
 import { visualEvidenceSchema } from '@/features/alignment/visual-model';
 import { mapPreviewBudget } from '@/features/maps/budget';
 import { isGoogleMapsConfigured } from '@/features/maps/server';
@@ -126,9 +128,36 @@ export async function getPrivateViewer(
     configured && !visual?.error && evidence.success
       ? { placement: evidence.data.transform, budget }
       : null;
+  let viewerRevision = revision.data;
+  if (
+    process.env.NODE_ENV === 'development' &&
+    revisionId === '45e8714c-54a6-4ca7-b061-6366660aab07'
+  ) {
+    // Exercise the manual-import schema locally without editing or publishing the saved layout.
+    const examples = new Map(
+      parseLayout(JSON.stringify(edgeExample)).plots.map((plot) => [plot.key, plot]),
+    );
+    const layout = viewerRevision.local_features;
+    viewerRevision = {
+      ...viewerRevision,
+      local_features: {
+        ...layout,
+        plots: layout.plots.map((plot) => {
+          const example = examples.get(plot.key);
+          if (
+            !example ||
+            plot.edge_measurements ||
+            JSON.stringify(plot.ring) !== JSON.stringify(example.ring)
+          )
+            return plot;
+          return { ...plot, edge_measurements: example.edge_measurements };
+        }),
+      },
+    };
+  }
   const data = buildViewerData(
     project,
-    revision.data,
+    viewerRevision,
     plots.data!,
     amenities.data!,
     nearby.data!,

@@ -1,6 +1,5 @@
 import { areaIn, type DisplayAreaUnit, type ViewerData, type ViewerPlot } from './model';
 
-export const roadShareAreaLabel = 'Plan area including road share';
 
 const shreeGaneshPark = {
   projectId: 'a43b667d-4666-43bc-9668-7953d6f709c3',

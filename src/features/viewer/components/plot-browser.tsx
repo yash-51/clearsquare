@@ -6,7 +6,6 @@ import {
 } from '@/features/inventory/model';
 import type { PlotStatusColors } from '../palette';
 import { areaLabels, areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
-import { roadShareAreaLabel } from '../project-plot-areas';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 
@@ -90,7 +89,6 @@ export function PlotBrowser({
             />{' '}
             Shortlisted only
           </label>
-          {unit === 'are' && <p className={styles.muted}>{roadShareAreaLabel}</p>}
           {invalidRange ? (
             <p role="alert">Check the area range in Filters.</p>
           ) : filtered.length ? (
@@ -144,9 +142,7 @@ export function PlotBrowser({
               ))}
             </fieldset>
           )}
-          <p className={styles.muted}>
-            {unit === 'are' ? roadShareAreaLabel : 'Area'} in {areaLabels[unit]}
-          </p>
+          <p className={styles.muted}>Area in {areaLabels[unit]}</p>
           <div className={styles.range}>
             <label className={styles.field}>
               Minimum area

@@ -1,23 +1,23 @@
-import { ArrowUpRight, Bookmark, Ruler, X } from 'lucide-react';
+import { ArrowUpRight, Ruler, X } from 'lucide-react';
 import { inventoryLabels } from '@/features/inventory/model';
 import { areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
-import { roadShareAreaLabel } from '../project-plot-areas';
 import styles from '../plot-card.module.css';
+import { PlotOutline } from './plot-outline';
 
 export function PlotCard({
   plot,
+  yAxis,
+  showDetails = false,
   statusVisible = true,
   unit,
-  saved,
-  onSave,
   onClose,
   onDetails,
 }: {
   plot: ViewerPlot;
+  yAxis: 'up' | 'down';
+  showDetails?: boolean;
   statusVisible?: boolean;
   unit: DisplayAreaUnit;
-  saved: boolean;
-  onSave: () => void;
   onClose: () => void;
   onDetails: () => void;
 }) {
@@ -35,8 +35,15 @@ export function PlotCard({
       </header>
       {statusVisible && <span className={styles.status}>{inventoryLabels[plot.status]}</span>}
       <p>{areaText(plot, unit)}</p>
-      {unit === 'are' && plot.sourceArea != null && <small>{roadShareAreaLabel}</small>}
-      {plot.sourceDimensions && (
+      <div className={styles.outline}>
+        <PlotOutline
+          ring={plot.ring}
+          label={plot.label}
+          yAxis={yAxis}
+          edgeMeasurements={plot.edgeMeasurements}
+        />
+      </div>
+      {plot.sourceDimensions && !plot.edgeMeasurements?.length && (
         <div className={styles.dimensions}>
           <Ruler size={14} aria-hidden="true" />
           <span className="sr-only">Plot dimensions </span>
@@ -46,18 +53,13 @@ export function PlotCard({
         </div>
       )}
       <small>{plot.askingPrice ?? 'Price on request'}</small>
-      <footer>
-        <button onClick={onDetails}>
-          View details <ArrowUpRight size={15} />
-        </button>
-        <button
-          onClick={onSave}
-          aria-label={saved ? 'Remove plot from shortlist' : 'Shortlist plot'}
-          aria-pressed={saved}
-        >
-          <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
-        </button>
-      </footer>
+      {showDetails && (
+        <footer>
+          <button className={styles.detailsButton} onClick={onDetails}>
+            View details <ArrowUpRight size={15} />
+          </button>
+        </footer>
+      )}
     </section>
   );
 }

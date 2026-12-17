@@ -827,3 +827,21 @@
     padding: 135px 310px 90px 22px;
   }
 }
+
+.plotOutline {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  margin: 8px auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #171717;
+}
+
+.plotOutline polygon {
+  fill: #f3cb7630;
+  stroke: #f3cb76;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}

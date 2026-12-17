@@ -1,7 +1,7 @@
 import { ArrowUpRight, Mail, MapPinned, Phone } from 'lucide-react';
 import { inventoryLabels } from '@/features/inventory/model';
 import { areaText, contactLinks, type ViewerData, type ViewerPlot } from '../model';
-import { projectDisplayAreaUnit, roadShareAreaLabel } from '../project-plot-areas';
+import { projectDisplayAreaUnit } from '../project-plot-areas';
 import styles from '../viewer.module.css';
 import { EnquiryForm } from '@/features/enquiries/enquiry-form';
 import enquiryStyles from '@/features/enquiries/enquiries.module.css';
@@ -33,8 +33,9 @@ export function ContactPanel({
               {selected && (
                 <small>
                   {areaText(selected, areaUnit)}
-                  {areaUnit === 'are' && selected.sourceArea != null ? ` · ${roadShareAreaLabel}` : ''}
-                  {(!data.publication || data.buyerVisibility?.status !== false) && <> · {inventoryLabels[selected.status]}</>}
+                  {(!data.publication || data.buyerVisibility?.status !== false) && (
+                    <> · {inventoryLabels[selected.status]}</>
+                  )}
                 </small>
               )}
               <button type="button" disabled={disabled} onClick={onChoosePlot}>

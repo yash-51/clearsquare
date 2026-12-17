@@ -11,7 +11,7 @@
 }
 .card {
   width: 224px;
-  padding: 8px 14px 2px;
+  padding: 8px 14px 10px;
   background: #242425f5;
   color: #f4f3ef;
   border: 1px solid #cccbc74a;
@@ -41,7 +41,7 @@
   min-height: 44px;
   min-width: 44px;
 }
-.card footer > button:first-child {
+.detailsButton {
   color: var(--viewer-accent);
 }
 .card small {
@@ -81,4 +81,13 @@
   position: absolute;
   top: 170px;
   left: 18px;
+}
+
+.card footer > button:last-child {
+  margin-inline-start: auto;
+}
+
+.outline svg {
+  max-height: 92px;
+  box-sizing: border-box;
 }
