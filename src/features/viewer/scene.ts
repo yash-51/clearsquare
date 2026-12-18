@@ -18,6 +18,7 @@ import {
 } from './sahyadri-approach';
 import { createSitePresentation, matchesCrystalCity } from './site-presentation';
 import { createAmenityAssets } from './amenity-assets';
+import { extendSupeKhurdRoad, shivShrustiOuterRoad } from './shivshrusti-approach';
 import { shreeGaneshArtworkGuide } from './shree-ganesh-artwork';
 
 const samePoint = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.001;
@@ -106,7 +107,10 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
   const hasApproach = data.features.some(
     ({ key, kind }) => kind === 'road' && key === sahyadriApproachRoadKey,
   );
+  const outerRoad = shivShrustiOuterRoad(data);
+  const extendedRoad = outerRoad && extendSupeKhurdRoad(outerRoad);
   const displayFeatures = data.features.map((feature) => {
+    if (extendedRoad && feature === outerRoad) return extendedRoad.feature;
     if (!hasApproach || feature.kind !== 'road') return feature;
     if (feature.key === sahyadriApproachRoadKey) return { ...feature, ring: sahyadriApproachRing };
     if (feature.key === sahyadriInternalRoadKey)
@@ -232,6 +236,36 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
     Math.max(...projected.map((p) => p[0])),
     Math.max(...projected.map((p) => p[1])),
   ];
+  const artwork = createPlanArtwork(
+    data.features,
+    toDisplay,
+    metresPerUnit,
+    matchesCrystalCity(data) ? undefined : data.plots.map(({ ring }) => ring),
+    shreeGaneshArtworkGuide(data),
+  );
+  if (extendedRoad && outerRoad) {
+    const key = outerRoad.key;
+    artwork.lanes.features = artwork.lanes.features.filter((lane) => lane.properties?.key !== key);
+    artwork.lanes.features.push({
+      type: 'Feature',
+      properties: { key, paired: true },
+      geometry: { type: 'LineString', coordinates: extendedRoad.centreline.map(toDisplay) },
+    });
+    artwork.labels = artwork.labels.filter((label) => label.id !== key);
+    const labelStart = toDisplay([791.68, 987.33]);
+    const labelEnd = toDisplay([707.45, 1556.14]);
+    const [first, last] = labelStart[0] <= labelEnd[0] ? [labelStart, labelEnd] : [labelEnd, labelStart];
+    const rotation = Math.atan2(
+      first[1] - last[1],
+      (last[0] - first[0]) * Math.cos(((first[1] + last[1]) * Math.PI) / 360),
+    ) * 180 / Math.PI;
+    artwork.labels.push({
+      id: key, kind: 'road', text: extendedRoad.feature.label, rotation,
+      position: toDisplay([743.73, 1298.3]),
+      ends: [toDisplay([847.39, 700.98]), toDisplay([681.15, 1806.19])],
+      manual: true,
+    });
+  }
   return {
     toDisplay,
     displayFeatures,
@@ -242,13 +276,7 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
     roads,
     roadEdges: hasApproach ? roadEdges : null,
     amenities: featureData('amenity'),
-    artwork: createPlanArtwork(
-      data.features,
-      toDisplay,
-      metresPerUnit,
-      matchesCrystalCity(data) ? undefined : data.plots.map(({ ring }) => ring),
-      shreeGaneshArtworkGuide(data),
-    ),
+    artwork,
     amenityAssets: createAmenityAssets(data, toDisplay, metresPerUnit),
     site: createSitePresentation(data, toDisplay, metresPerUnit),
     bounds: [sw, ne] as [Point, Point],

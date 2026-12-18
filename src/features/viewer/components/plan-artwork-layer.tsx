@@ -20,6 +20,7 @@ export function PlanArtworkLayer({
   onAmenities,
   onRoadLabelSelect,
   reverseRoadLabels,
+  roadLabelScreenAngle,
   selectedRoadLabel,
   amenityHeaders = {},
 }: {
@@ -34,6 +35,7 @@ export function PlanArtworkLayer({
   onAmenities?: () => void;
   onRoadLabelSelect?: (id: string) => void;
   reverseRoadLabels?: ReadonlySet<string>;
+  roadLabelScreenAngle?: (label: ReturnType<typeof createPlanArtwork>['labels'][number]) => number | undefined;
   selectedRoadLabel?: string;
   amenityHeaders?: Record<string, Point>;
 }) {
@@ -101,74 +103,77 @@ export function PlanArtworkLayer({
       )}
       {artwork.labels
         .filter((label) => !visibleLabels || visibleLabels.includes(label.id))
-        .map((label) => (
-          <Marker
-            key={label.id}
-            longitude={(amenityHeaders[label.id] ?? label.position)[0]}
-            latitude={(amenityHeaders[label.id] ?? label.position)[1]}
-            rotation={
-              label.kind === 'road'
-                ? label.rotation +
-                  (label.approachWidth ||
-                  label.id === sahyadriInternalRoadKey ||
-                  reverseRoadLabels?.has(label.id)
-                    ? 180
-                    : 0)
-                : 0
-            }
-            rotationAlignment={label.kind === 'road' ? 'map' : 'viewport'}
-            pitchAlignment={label.kind === 'road' ? 'map' : 'viewport'}
-            anchor={label.kind === 'amenity' && perspective ? 'bottom' : 'center'}
-            offset={label.kind === 'amenity' && perspective ? [0, -12] : undefined}
-            style={{
-              pointerEvents:
-                (label.kind === 'amenity' && onAmenities) || (label.manual && onRoadLabelSelect)
-                  ? 'auto'
-                  : 'none',
-            }}
-          >
-            {label.kind === 'amenity' && onAmenities ? (
-              <button
-                className={styles.amenity}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onAmenities();
-                }}
-                aria-label="View amenities and completion status"
-              >
-                Amenities <span aria-hidden="true">↗</span>
-              </button>
-            ) : label.manual && onRoadLabelSelect ? (
-              <button
-                type="button"
-                className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad}`}
-                aria-label={`Select road label ${label.text}`}
-                aria-pressed={selectedRoadLabel === label.id}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRoadLabelSelect(label.id);
-                }}
-              >
-                {label.text}
-              </button>
-            ) : (
-              <span
-                className={
-                  label.kind === 'road'
-                    ? label.manual
-                      ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''}`
-                      : label.larger
-                        ? `${styles.road} ${styles.largerRoad}`
-                        : styles.road
-                    : styles.amenity
-                }
-                title={label.text}
-              >
-                {label.kind === 'road' ? label.text : 'Amenities'}
-              </span>
-            )}
-          </Marker>
-        ))}
+        .map((label) => {
+          const screenAngle = roadLabelScreenAngle?.(label);
+          return (
+            <Marker
+              key={label.id}
+              longitude={(amenityHeaders[label.id] ?? label.position)[0]}
+              latitude={(amenityHeaders[label.id] ?? label.position)[1]}
+              rotation={
+                screenAngle ?? (label.kind === 'road'
+                  ? label.rotation +
+                    (label.approachWidth ||
+                    label.id === sahyadriInternalRoadKey ||
+                    reverseRoadLabels?.has(label.id)
+                      ? 180
+                      : 0)
+                  : 0)
+              }
+              rotationAlignment={label.kind === 'road' && screenAngle === undefined ? 'map' : 'viewport'}
+              pitchAlignment={label.kind === 'road' && screenAngle === undefined ? 'map' : 'viewport'}
+              anchor={label.kind === 'amenity' && perspective ? 'bottom' : 'center'}
+              offset={label.kind === 'amenity' && perspective ? [0, -12] : undefined}
+              style={{
+                pointerEvents:
+                  (label.kind === 'amenity' && onAmenities) || (label.manual && onRoadLabelSelect)
+                    ? 'auto'
+                    : 'none',
+              }}
+            >
+              {label.kind === 'amenity' && onAmenities ? (
+                <button
+                  className={styles.amenity}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onAmenities();
+                  }}
+                  aria-label="View amenities and completion status"
+                >
+                  Amenities <span aria-hidden="true">↗</span>
+                </button>
+              ) : label.manual && onRoadLabelSelect ? (
+                <button
+                  type="button"
+                  className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad}`}
+                  aria-label={`Select road label ${label.text}`}
+                  aria-pressed={selectedRoadLabel === label.id}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRoadLabelSelect(label.id);
+                  }}
+                >
+                  {label.text}
+                </button>
+              ) : (
+                <span
+                  className={
+                    label.kind === 'road'
+                      ? label.manual
+                        ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''}`
+                        : label.larger || screenAngle !== undefined
+                          ? `${styles.road} ${styles.largerRoad}`
+                          : styles.road
+                      : styles.amenity
+                  }
+                  title={label.text}
+                >
+                  {label.kind === 'road' ? label.text : 'Amenities'}
+                </span>
+              )}
+            </Marker>
+          );
+        })}
     </>
   );
 }
