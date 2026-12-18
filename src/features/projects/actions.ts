@@ -28,6 +28,7 @@ export async function saveProjectControls(
     expected_updated_at: expectedUpdatedAt,
     buyer_show_status: form.get('buyer_show_status') === 'on',
     buyer_show_enquiries: form.get('buyer_show_enquiries') === 'on',
+    buyer_show_about: form.get('buyer_show_about') === 'on',
     buyer_show_intro_animation: form.get('buyer_show_intro_animation') === 'on',
     map_disabled_for_testing: form.get('map_disabled_for_testing') === 'on',
   });
@@ -36,6 +37,49 @@ export async function saveProjectControls(
   if (!publicId) return { status: 'error', message: 'This project changed. Reload before saving.' };
 
   revalidatePath(`/dashboard/projects/${projectId}`, 'layout');
+  revalidatePath(`/p/${publicId}`);
+  redirect(`/dashboard/projects/${projectId}/controls?saved=1`);
+}
+
+export async function saveBuyerRelatedProject(
+  projectId: string,
+  expectedUpdatedAt: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { supabase, isPlatformAdmin } = await requireAccess();
+  if (!isPlatformAdmin)
+    return { status: 'error', message: 'Only platform admins can save a featured project.' };
+
+  const input = z.object({
+    projectId: z.uuid(),
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+    relatedProject: z.uuid().nullable(),
+    developerName: z.string().trim().max(100),
+  }).safeParse({
+    projectId,
+    expectedUpdatedAt,
+    relatedProject: form.get('related_project') || null,
+    developerName: form.get('developer_name') ?? '',
+  });
+
+  if (!input.success)
+    return { status: 'error', message: 'Choose a published project and enter a developer name of up to 100 characters.' };
+
+  const { data: publicId, error } = await supabase.rpc('save_buyer_related_project', {
+    target_project: input.data.projectId,
+    expected_updated_at: input.data.expectedUpdatedAt,
+    related_project: input.data.relatedProject,
+    developer_name: input.data.developerName,
+  });
+  if (error?.code === '22023')
+    return { status: 'error', message: 'Choose another published project in this workspace.' };
+  if (error)
+    return { status: 'error', message: 'Could not save the featured project. Please try again.' };
+  if (!publicId)
+    return { status: 'error', message: 'This project has changed. Reload before saving.' };
+
+  revalidatePath(`/dashboard/projects/${projectId}/controls`);
   revalidatePath(`/p/${publicId}`);
   redirect(`/dashboard/projects/${projectId}/controls?saved=1`);
 }

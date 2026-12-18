@@ -120,3 +120,58 @@
   color: var(--viewer-accent) !important;
   margin-bottom: 10px;
 }
+
+.relatedProject {
+  display: grid;
+  gap: 8px;
+  padding: 3px 0;
+}
+.relatedProject h3 {
+  margin: 0 2px;
+  color: #dbd8cd;
+  font-size: 12px;
+  font-weight: 600;
+}
+.relatedCard {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid #cfceca30;
+  border-radius: 12px;
+  background: #ffffff08;
+  color: inherit;
+  text-decoration: none;
+}
+.relatedCard:hover,
+.relatedCard:focus-visible {
+  background: #ffffff14;
+  border-color: var(--viewer-accent);
+}
+.relatedCard > svg {
+  margin-right: 4px;
+  color: var(--viewer-accent);
+}
+.relatedPhoto {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #242425;
+  color: var(--viewer-accent);
+}
+.relatedPhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.relatedCopy strong,
+.relatedCopy small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.relatedCopy strong { font-size: 14px; font-weight: 600; }
+.relatedCopy small { margin-top: 4px; font-size: 11px; color: #c5c4c0; }

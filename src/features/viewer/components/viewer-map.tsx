@@ -357,6 +357,10 @@ export default function ViewerMap({
     const { clientWidth, clientHeight } = current.getContainer();
     const maxZoom = satellite?.preview.maxZoom ?? 22;
     const closeSahyadriView = hasSahyadriApproach && !showingNearby && orientation.pitch >= 5;
+    const closeShivShrustiView = shivShrustiView && !showingNearby && orientation.pitch >= 5;
+    const shivShrustiZoom = closeShivShrustiView
+      ? isMobilePortrait(clientWidth, clientHeight) ? 0.12 : 0.2
+      : 0;
     if ((introduction || closeSahyadriView) && isMobilePortrait(clientWidth, clientHeight)) {
       const vertices = scene.plots.features.flatMap(({ geometry }) =>
         geometry.coordinates[0].map(([longitude, latitude]): Point => {
@@ -365,12 +369,12 @@ export default function ViewerMap({
         }),
       );
       const close = fitMobileIntro(
-        vertices, clientWidth, clientHeight, bottomInset, orientation, maxZoom, !closeSahyadriView,
+        vertices, clientWidth, clientHeight, bottomInset, orientation, maxZoom, !closeSahyadriView && !closeShivShrustiView,
       );
       if (close) return {
         ...orientation,
         bearing: close.bearing,
-        zoom: Math.min(maxZoom, close.zoom + (closeSahyadriView ? 0.08 : 0)),
+        zoom: Math.min(maxZoom, close.zoom + (closeSahyadriView ? 0.08 : shivShrustiZoom)),
         center: new maplibre.MercatorCoordinate(...close.center, 0).toLngLat(),
       };
     }
@@ -388,7 +392,7 @@ export default function ViewerMap({
       orientation.pitch === crystalCityPerspective.pitch &&
       orientation.bearing === crystalCityPerspective.bearing;
     // The geographic bounding box includes empty corners beside the diagonal plan.
-    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : closeSahyadriView ? 0.12 : 0));
+    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : closeSahyadriView ? 0.12 : shivShrustiZoom));
     return { ...fitted, ...orientation, zoom };
   };
   const fitView = (orientation: typeof overhead, duration: number) => {
@@ -519,7 +523,7 @@ export default function ViewerMap({
       !data.project.perspective_enabled
         ? overhead
         : savedContext ? crystalCityPerspective : shivShrustiView ?? standardPerspective,
-      true,
+      !shivShrustiView && !hasSahyadriApproach,
     ),
     Boolean(satellite?.visible),
   );

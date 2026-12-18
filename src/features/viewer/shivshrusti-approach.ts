@@ -5,9 +5,15 @@ import { usesShivShrustiTrees } from './shivshrusti-landscaping';
 const revision = '778bc30c-79a9-4e55-8d76-3835fd10a755';
 export const supeKhurdRoadName = 'Supe Khurd Road';
 
-// Approximate extensions traced from the satellite view in the source layout coordinates.
-const beyondNorth: Point[] = [[1295, -1871], [1223, -1393], [1197, -883], [1149, -514], [1020, -48], [944, 215]];
-const beyondSouth: Point[] = [[665, 1942], [675, 2201], [687, 2419], [743, 2597], [841, 2798], [926, 2994], [1009, 3189], [1033, 3334], [1028, 3425]];
+// Pavement centreline traced in overhead satellite view and mapped to the source layout.
+const beyondNorth: Point[] = [
+  [1260, -1830], [1227, -1592], [1163, -1077], [1113, -771],
+  [1071, -472], [1028, -186], [965, 99], [929, 245],
+];
+const beyondSouth: Point[] = [
+  [681, 1935], [701, 2095], [735, 2255], [790, 2450], [859, 2708],
+  [956, 3056], [1024, 3342], [1100, 3725], [1189, 4115], [1285, 4484], [1382, 4839],
+];
 
 type Feature = ViewerData['features'][number];
 
@@ -39,7 +45,9 @@ export function extendSupeKhurdRoad(road: Feature) {
       const before = points[i - 1] ?? (northEnd ? points[i] : join);
       const after = points[i + 1] ?? (northEnd ? join : points[i]);
       const dx = after[0] - before[0], dy = after[1] - before[1];
-      const scale = (40 * side) / Math.hypot(dx, dy);
+      const distanceToJoin = Math.hypot(x - join[0], y - join[1]);
+      const halfWidth = 41 + 7 * Math.min(1, distanceToJoin / 300);
+      const scale = (halfWidth * side) / Math.hypot(dx, dy);
       return [x + dy * scale, y - dx * scale];
     });
   const northEastEdge = edge(beyondNorth, north, 1, true);

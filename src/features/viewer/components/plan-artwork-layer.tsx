@@ -105,6 +105,7 @@ export function PlanArtworkLayer({
         .filter((label) => !visibleLabels || visibleLabels.includes(label.id))
         .map((label) => {
           const screenAngle = roadLabelScreenAngle?.(label);
+          const compactRoad = screenAngle === undefined ? "" : styles.compactRoad;
           return (
             <Marker
               key={label.id}
@@ -145,7 +146,7 @@ export function PlanArtworkLayer({
               ) : label.manual && onRoadLabelSelect ? (
                 <button
                   type="button"
-                  className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad}`}
+                  className={`${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${styles.editableRoad} ${compactRoad}`}
                   aria-label={`Select road label ${label.text}`}
                   aria-pressed={selectedRoadLabel === label.id}
                   onClick={(event) => {
@@ -160,10 +161,10 @@ export function PlanArtworkLayer({
                   className={
                     label.kind === 'road'
                       ? label.manual
-                        ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''}`
-                        : label.larger || screenAngle !== undefined
-                          ? `${styles.road} ${styles.largerRoad}`
-                          : styles.road
+                        ? `${manualRoadStyle} ${label.approachWidth ? styles.approachWidth : ''} ${compactRoad}`
+                        : label.larger
+                          ? `${styles.road} ${styles.largerRoad} ${compactRoad}`
+                          : `${styles.road} ${compactRoad}`
                       : styles.amenity
                   }
                   title={label.text}

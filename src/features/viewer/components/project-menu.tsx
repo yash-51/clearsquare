@@ -11,6 +11,7 @@ import {
 import type { ViewerData } from '../model';
 import styles from '../project-menu.module.css';
 import { ProjectPhoto } from './project-photos';
+import { RelatedProjectCard } from './related-project-card';
 import { getSiteContext } from '../site-context';
 
 export type ProjectSection =
@@ -92,15 +93,18 @@ export function ProjectMenu({
           </span>
           <ChevronRight size={17} />
         </button>
-        <button onClick={() => onSection('about')}>
-          <Info size={21} />
-          <span>
-            <strong>About the project</strong>
-            <small>Project description and location</small>
-          </span>
-          <ChevronRight size={17} />
-        </button>
+        {data.buyerVisibility?.about !== false && (
+          <button onClick={() => onSection('about')}>
+            <Info size={21} />
+            <span>
+              <strong>About the project</strong>
+              <small>Project description and location</small>
+            </span>
+            <ChevronRight size={17} />
+          </button>
+        )}
       </div>
+      {data.relatedProject && <RelatedProjectCard key={data.relatedProject.publicId} project={data.relatedProject} />}
       <footer className={styles.location}>
         <MapPin size={16} />
         <span>{data.project.location_label || 'Location not supplied'}</span>

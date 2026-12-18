@@ -260,7 +260,7 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
       (last[0] - first[0]) * Math.cos(((first[1] + last[1]) * Math.PI) / 360),
     ) * 180 / Math.PI;
     artwork.labels.push({
-      id: key, kind: 'road', text: extendedRoad.feature.label, rotation,
+      id: key, kind: 'road', text: extendedRoad.feature.label, rotation: rotation + 180,
       position: toDisplay([743.73, 1298.3]),
       ends: [toDisplay([847.39, 700.98]), toDisplay([681.15, 1806.19])],
       manual: true,

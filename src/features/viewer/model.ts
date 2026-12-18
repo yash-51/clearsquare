@@ -40,10 +40,14 @@ export type ViewerAsset = Pick<
   ProjectFile,
   'id' | 'kind' | 'caption' | 'original_name' | 'mime_type'
 >;
+import type { RelatedBuyerProject } from './related-project';
+
 export type ViewerData = {
+  relatedProject?: RelatedBuyerProject | null;
   buyerVisibility?: {
     status: boolean;
     enquiries: boolean;
+    about?: boolean;
     introAnimation?: boolean;
     mapDisabledForTesting?: boolean;
   };

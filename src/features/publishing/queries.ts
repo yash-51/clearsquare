@@ -50,6 +50,10 @@ export async function getPublicViewer(publicId: string, recordAvailability: bool
       observeOperation(publicId, snapshot.publicationId, 'availability', 'unavailable');
     throw error;
   }
+  if (process.env.NODE_ENV === 'development' && data.relatedProject === undefined) {
+    const { previewRelatedProject } = await import('@/features/viewer/related-project-preview');
+    data.relatedProject = await previewRelatedProject(data.project.id, data.project.contact_name);
+  }
   data.layoutDecoration = shivShrustiDecoration(data);
   if (recordAvailability) observeOperation(publicId, snapshot.publicationId, 'availability', 'ok');
   return {
