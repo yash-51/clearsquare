@@ -158,6 +158,7 @@ before(async () => {
     '202612110038_whatsapp_analytics.sql',
     '202612150044_buyer_map_visibility.sql',
     '202612160045_buyer_map_intro_animation.sql',
+    '202612180045_poll_version_format.sql',
   ]) {
     await db.exec(
       await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'),
@@ -1859,6 +1860,7 @@ test('public inventory follows saved changes, hides prices and rejects supersede
         )
       ).rows[0].s;
     const first = await poll(null);
+    assert.match(first.version, /^[0-9a-f-]{36}:(?:initial|[0-9a-f-]{36}):(true|false)$/);
     assert.equal(first.plots?.[0].status, 'hold');
     assert.equal((await poll(first.version)).plots, undefined);
     await identify(ids.admin);
