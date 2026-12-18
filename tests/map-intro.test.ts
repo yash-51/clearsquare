@@ -43,11 +43,14 @@ test('a portrait fly-in can turn a long plot block slightly to fit it at a close
   assert.equal(fitMobileIntro(block, 390, 1500, 190, { pitch: 45, bearing: 0 }, zoomCap)?.zoom, zoomCap);
 });
 
-test('mobile intro keeps its opening camera within the landing satellite raster level', () => {
-  for (const arrivalZoom of [17.49, 17.5, 17.51, 17.8, 18, 18.4]) {
-    const mobileOpening = openingZoomFor(arrivalZoom, 0, true);
-    assert.equal(Math.round(mobileOpening), Math.round(arrivalZoom));
-    assert.ok(mobileOpening <= arrivalZoom);
+test('desktop and mobile intros stay within the landing satellite raster level', () => {
+  for (const mobile of [false, true]) {
+    for (const arrivalZoom of [17.49, 17.5, 17.51, 17.55, 17.8, 18, 18.4, 18.5]) {
+      const openingZoom = openingZoomFor(arrivalZoom, 0, mobile);
+      assert.equal(Math.round(openingZoom), Math.round(arrivalZoom));
+      assert.ok(openingZoom <= arrivalZoom);
+      assert.ok(arrivalZoom - openingZoom <= 0.33);
+    }
   }
 });
 

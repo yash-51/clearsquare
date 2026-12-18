@@ -22,7 +22,8 @@ export function ProjectInformation({
   initialSection?: ProjectSection;
 }) {
   const { project } = data;
-  const [infoTab, setInfoTab] = useState<ProjectSection>(initialSection);
+  const [section, setInfoTab] = useState<ProjectSection>(initialSection);
+  const infoTab = section === 'about' && data.buyerVisibility?.about === false ? 'menu' : section;
   return (
     <>
       {infoTab === 'menu' ? (

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { relatedBuyerProjectSchema } from '@/features/viewer/related-project';
 import { layoutSchema } from '@/features/layouts/validation';
 import {
   edgeMeasurementsSchema,
@@ -15,10 +16,12 @@ export const publicSnapshotSchema = z.object({
   showPrices: z.boolean(),
   placement: placementTransformSchema.nullable(),
   data: z.object({
+    relatedProject: relatedBuyerProjectSchema.nullable().optional(),
     buyerVisibility: z
       .object({
         status: z.boolean(),
         enquiries: z.boolean(),
+        about: z.boolean().optional(),
         introAnimation: z.boolean().optional(),
         mapDisabledForTesting: z.boolean().optional(),
       })

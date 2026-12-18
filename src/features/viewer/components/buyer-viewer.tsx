@@ -22,6 +22,7 @@ import { ViewerHeader, ViewerActions } from './viewer-controls';
 import { PlotBrowser } from './plot-browser';
 import { ContactPanel } from './contact-panel';
 import { contactLinks, matchingPlots, siteGoogleMapsUrl, validAreaRange } from '../model';
+import { plotSizePresets } from '../plot-size-presets';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 import mobile from '../mobile-interactions.module.css';
@@ -71,8 +72,7 @@ export default function BuyerViewer({
 }) {
   const live = useLiveInventory(initialData);
   const statusVisible = !initialData.publication || initialData.buyerVisibility?.status !== false;
-  const enquiriesVisible =
-    !initialData.publication || initialData.buyerVisibility?.enquiries !== false;
+  const enquiriesVisible = initialData.buyerVisibility?.enquiries !== false;
   const data = live.data;
   const { project, plots } = data;
   const displayAreaUnit = projectDisplayAreaUnit(data);
@@ -94,6 +94,7 @@ export default function BuyerViewer({
     [dismissEnquiryPrompt, recordBuyerStep],
   );
   const [query, setQuery] = useState('');
+  const [sizeChoice, setSizeChoice] = useState('any');
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
@@ -128,12 +129,17 @@ export default function BuyerViewer({
   const returnFocus = useRef<HTMLElement | null>(null);
   const storageKey = `apexplot:shortlist:${project.id}`;
   const selected = plots.find((p) => p.id === selectedId) ?? null;
+  const whatsappHref = contactLinks(data, selected).whatsapp;
+  const sizePresets = useMemo(() => plotSizePresets(plots, displayAreaUnit), [plots, displayAreaUnit]);
+  const sizePreset = sizePresets.find(({ id }) => id === sizeChoice);
+  const minimum = sizeChoice === 'custom' ? min : sizePreset?.min ?? '';
+  const maximum = sizeChoice === 'custom' ? max : sizePreset?.max ?? '';
   const filtered = useMemo(
-    () => matchingPlots(plots, query, min, max, savedOnly, saved, displayAreaUnit, statuses),
-    [plots, query, min, max, savedOnly, saved, displayAreaUnit, statuses],
+    () => matchingPlots(plots, query, minimum, maximum, savedOnly, saved, displayAreaUnit, statuses),
+    [plots, query, minimum, maximum, savedOnly, saved, displayAreaUnit, statuses],
   );
-  const isFiltering = Boolean(query.trim() || min || max || savedOnly || statuses.length);
-  const invalidRange = !validAreaRange(min, max);
+  const isFiltering = Boolean(query.trim() || minimum || maximum || savedOnly || statuses.length);
+  const invalidRange = !validAreaRange(minimum, maximum);
   const nearbyMapBounds = useMemo(
     () =>
       mapAccess
@@ -392,9 +398,23 @@ export default function BuyerViewer({
           sample={Boolean(data.sampleInventory)}
         />
       )}
-      {enquiriesVisible && enquiryPrompt.visible && !assetSelection && !placementEdit?.onMove && (
+      {(enquiriesVisible || whatsappHref) && enquiryPrompt.visible && !assetSelection && !placementEdit?.onMove && (
         <aside className={enquiryStyles.prompt} aria-label="Enquiry invitation">
-          <button onClick={openContact}>Interested in a site visit? Enquire ↗</button>
+          {enquiriesVisible ? (
+            <button onClick={openContact}>Interested in a site visit? Enquire ↗</button>
+          ) : whatsappHref ? (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                recordBuyerStep('whatsapp_opened');
+                enquiryPrompt.dismiss();
+              }}
+            >
+              Interested in a site visit? Enquire ↗
+            </a>
+          ) : null}
           <button onClick={enquiryPrompt.dismiss} aria-label="Dismiss enquiry invitation">
             <X size={16} />
           </button>
@@ -412,7 +432,7 @@ export default function BuyerViewer({
           setOverlay('project');
         }}
         onEnquire={openContact}
-        whatsappHref={contactLinks(data, selected).whatsapp}
+        whatsappHref={whatsappHref}
         onWhatsApp={() => recordBuyerStep('whatsapp_opened')}
         selectedLabel={selected?.label}
         nearbyActive={Boolean(nearbySelection)}
@@ -478,6 +498,9 @@ export default function BuyerViewer({
               statusVisible={statusVisible}
               mode={overlay}
               unit={displayAreaUnit}
+              sizePresets={sizePresets}
+              sizeChoice={sizePreset?.id ?? (sizeChoice === "custom" ? "custom" : "any")}
+              setSizeChoice={setSizeChoice}
               filtered={filtered}
               query={query}
               min={min}

@@ -41,6 +41,7 @@ import { grassArtwork, landscapingLabel } from '../grass-artwork';
 import { GrassSurface } from './grass-surface';
 import artworkStyles from '../plan-artwork.module.css';
 import { PlacedAssetsLayer } from './placed-assets-layer';
+import { shivShrustiEntranceView } from '../shivshrusti-approach';
 import { useMapIntro } from './use-map-intro';
 import introStyles from './map-intro.module.css';
 import type { LayoutDecoration } from '../layout-decoration';
@@ -266,12 +267,22 @@ export default function ViewerMap({
     ({ kind, key }) => kind === 'road' && key === sahyadriApproachRoadKey,
   );
   const approachSign = hasSahyadriApproach ? scene.toDisplay(sahyadriRoadSign) : null;
+  const shivShrustiView = shivShrustiEntranceView(geometry, scene.toDisplay);
   const initialOrientation = !adjustment.enabled && geometry.project.perspective_enabled
-    ? baseContext ? crystalCityPerspective : hasSahyadriApproach ? standardPerspective : overhead
+    ? baseContext ? crystalCityPerspective : shivShrustiView ?? (hasSahyadriApproach ? standardPerspective : overhead)
     : overhead;
   const projectOrientation = useRef(initialOrientation);
   const [camera, setCamera] = useState({ ...initialOrientation, zoom: null as number | null });
   const perspective = camera.pitch >= 5;
+  const shivShrustiWidthLabel = (label: { kind: string; text: string }) =>
+    shivShrustiView && label.kind === 'road' && /^(18|30)\s*(?:FT\b|FEET\b|['′])/i.test(label.text.trim());
+  const shivShrustiRoadLabelAngle = (label: (typeof artwork.labels)[number]) => {
+    const current = map.current;
+    if (!current || !perspective || !shivShrustiWidthLabel(label)) return;
+    const [start, end] = label.ends.map((point) => current.project(point));
+    const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+    return angle > 90 ? angle - 180 : angle < -90 ? angle + 180 : angle;
+  };
   const [labels, setLabels] = useState<string[]>([]);
   const [referenceLabels, setReferenceLabels] = useState<string[]>([]);
   const [featureLabels, setFeatureLabels] = useState<string[]>([]);
@@ -346,6 +357,10 @@ export default function ViewerMap({
     const { clientWidth, clientHeight } = current.getContainer();
     const maxZoom = satellite?.preview.maxZoom ?? 22;
     const closeSahyadriView = hasSahyadriApproach && !showingNearby && orientation.pitch >= 5;
+    const closeShivShrustiView = shivShrustiView && !showingNearby && orientation.pitch >= 5;
+    const shivShrustiZoom = closeShivShrustiView
+      ? isMobilePortrait(clientWidth, clientHeight) ? 0.12 : 0.2
+      : 0;
     if ((introduction || closeSahyadriView) && isMobilePortrait(clientWidth, clientHeight)) {
       const vertices = scene.plots.features.flatMap(({ geometry }) =>
         geometry.coordinates[0].map(([longitude, latitude]): Point => {
@@ -354,12 +369,12 @@ export default function ViewerMap({
         }),
       );
       const close = fitMobileIntro(
-        vertices, clientWidth, clientHeight, bottomInset, orientation, maxZoom, !closeSahyadriView,
+        vertices, clientWidth, clientHeight, bottomInset, orientation, maxZoom, !closeSahyadriView && !closeShivShrustiView,
       );
       if (close) return {
         ...orientation,
         bearing: close.bearing,
-        zoom: Math.min(maxZoom, close.zoom + (closeSahyadriView ? 0.08 : 0)),
+        zoom: Math.min(maxZoom, close.zoom + (closeSahyadriView ? 0.08 : shivShrustiZoom)),
         center: new maplibre.MercatorCoordinate(...close.center, 0).toLngLat(),
       };
     }
@@ -377,7 +392,7 @@ export default function ViewerMap({
       orientation.pitch === crystalCityPerspective.pitch &&
       orientation.bearing === crystalCityPerspective.bearing;
     // The geographic bounding box includes empty corners beside the diagonal plan.
-    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : closeSahyadriView ? 0.12 : 0));
+    const zoom = Math.min(maxZoom, fitted.zoom + (entranceFraming ? 0.36 : closeSahyadriView ? 0.12 : shivShrustiZoom));
     return { ...fitted, ...orientation, zoom };
   };
   const fitView = (orientation: typeof overhead, duration: number) => {
@@ -439,13 +454,14 @@ export default function ViewerMap({
     setReferenceLabels((previous) =>
       previous.join() === nextReferenceLabels.join() ? previous : nextReferenceLabels,
     );
+    const pitchedRoadLabels = current.getPitch() >= 5;
     const nextFeatures = [...artwork.labels, ...(context?.phaseTwo.artwork.labels ?? [])]
       .filter((label) => {
         const a = current.project(label.ends[0]),
           b = current.project(label.ends[1]);
         return (
           Math.hypot(a.x - b.x, a.y - b.y) >
-          (label.kind === 'amenity' ? 32 : label.manual ? label.text.length * (label.approachWidth ? 9 : 7) + 12 : Math.max(90, label.text.length * 7 + 20))
+          (label.kind === 'amenity' ? 32 : shivShrustiWidthLabel(label) && pitchedRoadLabels ? Math.max(60, label.text.length * 4 + 12) : label.manual ? label.text.length * (label.approachWidth ? 9 : 7) + 12 : Math.max(90, label.text.length * 7 + 20))
         );
       })
       .map((label) => label.id);
@@ -506,15 +522,15 @@ export default function ViewerMap({
     () => fittedView(
       !data.project.perspective_enabled
         ? overhead
-        : savedContext ? crystalCityPerspective : standardPerspective,
-      true,
+        : savedContext ? crystalCityPerspective : shivShrustiView ?? standardPerspective,
+      !shivShrustiView && !hasSahyadriApproach,
     ),
     Boolean(satellite?.visible),
   );
   const togglePerspective = () => {
     onExplore?.();
     const next = (map.current?.getPitch() ?? 0) < 5;
-    const angled = savedContext ? crystalCityPerspective : standardPerspective;
+    const angled = savedContext ? crystalCityPerspective : shivShrustiView ?? standardPerspective;
     fitView(next ? angled : overhead, reduced ? 0 : 450);
   };
   const initialFit = {
@@ -808,6 +824,7 @@ export default function ViewerMap({
               perspective={perspective}
               visibleLabels={featureLabels}
               reverseRoadLabels={shreeGaneshRoadLabelDirections(geometry, decoration?.roadLabels)}
+              roadLabelScreenAngle={shivShrustiRoadLabelAngle}
               onRoadLabelSelect={assetSelection?.onRoadLabelSelect}
               selectedRoadLabel={assetSelection?.selectedId}
               onAmenities={drawing ? undefined : onAmenities}

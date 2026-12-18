@@ -12,10 +12,13 @@ export type Membership = {
 export type ProjectControls = {
   buyer_show_status: boolean;
   buyer_show_enquiries: boolean;
+  buyer_show_about: boolean;
   buyer_show_intro_animation: boolean;
   map_disabled_for_testing: boolean;
 };
 export type Project = ProjectContent & Partial<ProjectControls> & {
+  buyer_related_project_id?: string | null;
+  buyer_developer_name?: string | null;
   id: string;
   organisation_id: string;
   public_id: string;
@@ -318,6 +321,15 @@ export type Database = {
       };
       save_project_controls: {
         Args: ProjectControls & { target_project: string; expected_updated_at: string };
+        Returns: string | null;
+      };
+      save_buyer_related_project: {
+        Args: {
+          target_project: string;
+          expected_updated_at: string;
+          related_project: string | null;
+          developer_name: string;
+        };
         Returns: string | null;
       };
       published_project: {

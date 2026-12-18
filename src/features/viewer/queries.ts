@@ -168,6 +168,27 @@ export async function getPrivateViewer(
     inventory.data!,
     prices.data!,
   );
+  data.buyerVisibility = {
+    status: project.buyer_show_status !== false,
+    enquiries: project.buyer_show_enquiries !== false,
+    about: project.buyer_show_about !== false,
+    introAnimation: project.buyer_show_intro_animation !== false,
+    mapDisabledForTesting,
+  };
+  if (project.buyer_related_project_id || (process.env.NODE_ENV === 'development' && project.buyer_related_project_id === undefined)) {
+    const selected = project.buyer_related_project_id
+      ? await supabase.from('projects').select('public_id').eq('id', project.buyer_related_project_id)
+          .eq('organisation_id', project.organisation_id).maybeSingle()
+      : null;
+    if (!project.buyer_related_project_id || selected?.data?.public_id) {
+      const { previewRelatedProject } = await import('./related-project-preview');
+      data.relatedProject = await previewRelatedProject(
+        project.id,
+        project.buyer_developer_name ?? project.contact_name,
+        selected?.data?.public_id,
+      );
+    }
+  }
   if (parsedDecoration.success) data.layoutDecoration = parsedDecoration.data;
   data.layoutDecoration = shivShrustiDecoration(data);
   const editor = editorEnabled

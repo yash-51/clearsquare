@@ -4,6 +4,7 @@ import {
   inventoryStatuses,
   type InventoryStatus,
 } from '@/features/inventory/model';
+import type { PlotSizePreset } from '../plot-size-presets';
 import type { PlotStatusColors } from '../palette';
 import { areaLabels, areaText, type DisplayAreaUnit, type ViewerPlot } from '../model';
 import styles from '../viewer.module.css';
@@ -13,6 +14,9 @@ type Props = {
   mode: 'search' | 'filters';
   statusVisible?: boolean;
   unit: DisplayAreaUnit;
+  sizePresets: PlotSizePreset[];
+  sizeChoice: string;
+  setSizeChoice: (value: string) => void;
   filtered: ViewerPlot[];
   query: string;
   min: string;
@@ -34,6 +38,9 @@ export function PlotBrowser({
   mode,
   statusVisible = true,
   unit,
+  sizePresets,
+  sizeChoice,
+  setSizeChoice,
   filtered,
   query,
   min,
@@ -142,33 +149,51 @@ export function PlotBrowser({
               ))}
             </fieldset>
           )}
-          <p className={styles.muted}>Area in {areaLabels[unit]}</p>
-          <div className={styles.range}>
-            <label className={styles.field}>
-              Minimum area
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={min}
-                onChange={(e) => setMin(e.target.value)}
-                placeholder="No minimum"
-              />
-            </label>
-            <label className={styles.field}>
-              Maximum area
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={max}
-                onChange={(e) => setMax(e.target.value)}
-                placeholder="No maximum"
-              />
-            </label>
-          </div>
+          <fieldset className={chrome.statusFilters}>
+            <legend>Plot area</legend>
+            <button type="button" aria-pressed={sizeChoice === 'any'} onClick={() => setSizeChoice('any')}>
+              Any size
+            </button>
+            {sizePresets.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={sizeChoice === id} onClick={() => setSizeChoice(id)}>
+                {label}
+              </button>
+            ))}
+            <button type="button" aria-pressed={sizeChoice === 'custom'} onClick={() => setSizeChoice('custom')}>
+              Custom range
+            </button>
+          </fieldset>
+          {sizeChoice === 'custom' && (
+            <>
+              <p className={styles.muted}>Area in {areaLabels[unit]}</p>
+              <div className={styles.range}>
+                <label className={styles.field}>
+                  Minimum area
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    value={min}
+                    onChange={(e) => setMin(e.target.value)}
+                    placeholder="No minimum"
+                  />
+                </label>
+                <label className={styles.field}>
+                  Maximum area
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    value={max}
+                    onChange={(e) => setMax(e.target.value)}
+                    placeholder="No maximum"
+                  />
+                </label>
+              </div>
+            </>
+          )}
           <label className={styles.check}>
             <input
               type="checkbox"
@@ -192,6 +217,7 @@ export function PlotBrowser({
             <button
               className={styles.secondary}
               onClick={() => {
+                setSizeChoice('any');
                 setMin('');
                 setMax('');
                 setSavedOnly(false);

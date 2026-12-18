@@ -36,7 +36,15 @@ export function ProjectControlsForm({
             name="buyer_show_enquiries"
             defaultChecked={project.buyer_show_enquiries}
           />
-          Show enquiry buttons and form
+          Show enquiry form
+        </label>
+        <label className={styles.checkField}>
+          <input
+            type="checkbox"
+            name="buyer_show_about"
+            defaultChecked={project.buyer_show_about !== false}
+          />
+          Show About the project
         </label>
         <label className={styles.checkField}>
           <input

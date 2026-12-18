@@ -84,7 +84,8 @@
   box-shadow: 0 6px 24px #0006;
   color: #f6e8c8;
 }
-.prompt button {
+.prompt button,
+.prompt a {
   color: inherit;
   font: inherit;
   border: 0;
@@ -93,6 +94,7 @@
   padding: 6px;
   white-space: nowrap;
   font-size: 12px;
+  text-decoration: none;
 }
 .plotSelection {
   display: flex;
