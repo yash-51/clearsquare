@@ -34,8 +34,9 @@ export function useMapIntro(
     openedAt.current ??= performance.now();
     const map = mapRef.current?.getMap();
     if (!enabled || !map || started.current) return;
-    const arrival = arrivalCamera();
-    if (!arrival || arrival.zoom === undefined) return;
+    const target = arrivalCamera();
+    if (!target || target.zoom === undefined) return;
+    const arrival = target;
     const { clientWidth, clientHeight } = map.getContainer();
     const mobile = isMobilePortrait(clientWidth, clientHeight);
     const tileWait = Math.min(maximumTileWait, introStartupBudget - (performance.now() - openedAt.current));
