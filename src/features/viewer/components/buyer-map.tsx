@@ -10,6 +10,8 @@ import styles from '../viewer.module.css';
 import { MapPresentation, type MapMode, type PlotPaletteTrial } from './map-presentation';
 import { MapRecoveryNotice } from './map-recovery-notice';
 import { getSiteContext } from '../site-context';
+import { sahyadriApproachRoadKey } from '../plan-artwork';
+import { shivShrustiOuterRoad } from '../shivshrusti-approach';
 
 export default function BuyerMap({
   mapAccess,
@@ -114,6 +116,10 @@ export default function BuyerMap({
   useEffect(() => {
     if (onPlacementPin && mapAccess) setMode('satellite');
   }, [Boolean(onPlacementPin), Boolean(mapAccess)]);
+  const frameBeforeImagery = Boolean(props.data.publication && (
+    shivShrustiOuterRoad(props.data) ||
+    props.data.features.some(({ key, kind }) => key === sahyadriApproachRoadKey && kind === 'road')
+  ));
   return (
     <>
       <ViewerMap
@@ -123,7 +129,7 @@ export default function BuyerMap({
         placementEdit={placementEdit}
         onPlacementPin={onPlacementPin}
         placement={
-          preview || getSiteContext(props.data)
+          frameBeforeImagery || preview || getSiteContext(props.data)
             ? (placementEdit?.transform ?? mapAccess?.placement)
             : undefined
         }

@@ -16,6 +16,7 @@ import {
 import { placedAssetArtwork } from '../placed-asset-artwork';
 import type { LayoutDecoration } from '../layout-decoration';
 import { planPalette as palette, type PlotStatusColors } from '../palette';
+import { shivShrustiOuterRoad, shivShrustiPlotArea } from '../shivshrusti-approach';
 import type { ViewerData } from '../model';
 import type { createPlanScene } from '../scene';
 import styles from '../viewer.module.css';
@@ -174,12 +175,13 @@ export function PlanFallback({
           ))}
         {data.plots.map((p) => {
           const label = scene.labels.find((l) => l.id === p.id)!;
+          const area = shivShrustiOuterRoad(data) ? shivShrustiPlotArea(p) : null;
           return (
             <g
               key={p.id}
               role="button"
               tabIndex={0}
-              aria-label={`Plot ${p.label}`}
+              aria-label={area ? `Plot ${p.label}, ${area}` : `Plot ${p.label}`}
               aria-pressed={selected === p.id}
               onClick={drawing || assetSelection?.trees ? undefined : () => onSelect(p.id)}
               onKeyDown={(e) => {
@@ -198,7 +200,7 @@ export function PlanFallback({
               />
               <text
                 x={label.svg[0]}
-                y={label.svg[1]}
+                y={label.svg[1] - (area ? scene.labelSize * 0.45 : 0)}
                 textAnchor="middle"
                 dominantBaseline="central"
                 fontSize={scene.labelSize}
@@ -207,6 +209,11 @@ export function PlanFallback({
               >
                 {saved.includes(p.id) ? '★ ' : ''}
                 {p.label}
+                {area && (
+                  <tspan x={label.svg[0]} dy={scene.labelSize * 1.05} fontSize={scene.labelSize * 0.76}>
+                    {area}
+                  </tspan>
+                )}
               </text>
             </g>
           );

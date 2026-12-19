@@ -403,6 +403,18 @@
   padding: 5px !important;
   text-align: center;
 }
+.plotLabelWithArea {
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px !important;
+  white-space: nowrap;
+}
+.plotArea {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.82;
+}
 .plotLabel[aria-pressed='true'] {
   background: #373738 !important;
   color: #fffceb !important;

@@ -149,7 +149,7 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
   const roads = featureData('road');
   const roadEdges: FeatureCollection<LineString> = {
     type: 'FeatureCollection',
-    features: hasApproach
+    features: hasApproach || extendedRoad
       ? displayFeatures
           .filter(({ kind }) => kind === 'road')
           .flatMap(({ key, ring }) => {
@@ -252,8 +252,8 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
       geometry: { type: 'LineString', coordinates: extendedRoad.centreline.map(toDisplay) },
     });
     artwork.labels = artwork.labels.filter((label) => label.id !== key);
-    const labelStart = toDisplay([791.68, 987.33]);
-    const labelEnd = toDisplay([707.45, 1556.14]);
+    const labelStart = toDisplay(extendedRoad.frontage(987.33));
+    const labelEnd = toDisplay(extendedRoad.frontage(1556.14));
     const [first, last] = labelStart[0] <= labelEnd[0] ? [labelStart, labelEnd] : [labelEnd, labelStart];
     const rotation = Math.atan2(
       first[1] - last[1],
@@ -261,8 +261,8 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
     ) * 180 / Math.PI;
     artwork.labels.push({
       id: key, kind: 'road', text: extendedRoad.feature.label, rotation: rotation + 180,
-      position: toDisplay([743.73, 1298.3]),
-      ends: [toDisplay([847.39, 700.98]), toDisplay([681.15, 1806.19])],
+      position: toDisplay(extendedRoad.frontage(1298.3)),
+      ends: [toDisplay(extendedRoad.frontage(700.98)), toDisplay(extendedRoad.frontage(1806.19))],
       manual: true,
     });
   }
@@ -274,7 +274,7 @@ export function createPlanScene(data: ViewerData, placement?: PlacementTransform
     toSvg,
     plots: collection(data.plots),
     roads,
-    roadEdges: hasApproach ? roadEdges : null,
+    roadEdges: hasApproach || extendedRoad ? roadEdges : null,
     amenities: featureData('amenity'),
     artwork,
     amenityAssets: createAmenityAssets(data, toDisplay, metresPerUnit),

@@ -6,6 +6,7 @@ import { isMobilePortrait } from '../viewport';
 const openingZoomOffset = 0.28;
 const maximumTileWait = 750;
 const introStartupBudget = 1500;
+const fadeIntroStartupBudget = 3500;
 const previewHold = 120;
 const titleHold = 850;
 const travelTime = 850;
@@ -23,6 +24,7 @@ export function useMapIntro(
   enabled: boolean,
   getArrival: () => CameraOptions | undefined,
   waitForSatellite = true,
+  satelliteAlreadyReady = false,
 ) {
   const started = useRef(false);
   const openedAt = useRef<number | null>(null);
@@ -39,10 +41,11 @@ export function useMapIntro(
     const arrival = { ...target, zoom: target.zoom };
     const { clientWidth, clientHeight } = map.getContainer();
     const mobile = isMobilePortrait(clientWidth, clientHeight);
-    const tileWait = Math.min(maximumTileWait, introStartupBudget - (performance.now() - openedAt.current));
+    const startupBudget = satelliteAlreadyReady ? fadeIntroStartupBudget : introStartupBudget;
+    const tileWait = Math.min(maximumTileWait, startupBudget - (performance.now() - openedAt.current));
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || (waitForSatellite && tileWait <= 0)) {
       started.current = true;
-      map.jumpTo(arrival);
+      if (!satelliteAlreadyReady) map.jumpTo(arrival);
       return;
     }
     const openingZoom = openingZoomFor(arrival.zoom, map.getMinZoom(), mobile);
@@ -111,7 +114,7 @@ export function useMapIntro(
 
     cancel.current = skip;
     map.on('movestart', onMove);
-    if (waitForSatellite) {
+    if (waitForSatellite && !satelliteAlreadyReady) {
       map.on('idle', onTilesIdle);
       map.on('error', skip);
       wait = window.setTimeout(skip, tileWait);
@@ -123,7 +126,7 @@ export function useMapIntro(
       showPreview();
     }
     return close;
-  }, [enabled, mapRef, waitForSatellite]);
+  }, [enabled, mapRef, waitForSatellite, satelliteAlreadyReady]);
 
   return { stage, skip: () => cancel.current?.() };
 }
