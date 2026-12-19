@@ -14,7 +14,7 @@ export async function saveLayoutDecoration(
   expectedVersion: string | null,
   decoration: LayoutDecoration,
   signal: AbortSignal,
-): Promise<{ version: string } | { error: string }> {
+): Promise<{ version: string } | { error: string; status?: 409 }> {
   const input = z
     .object({
       revisionId: z.uuid(),
@@ -67,15 +67,17 @@ export async function saveLayoutDecoration(
       expected_version: input.data.expectedVersion,
       layout_decoration: input.data.decoration,
     })
+    .retry(false)
     .abortSignal(signal);
   if (signal.aborted || result.error?.code === '57014')
     return { error: 'The save timed out. Your draft is still in this tab. Try saving again.' };
-  if (result.error?.code === '40001') {
+  if (result.error?.code === 'PT409' || result.error?.code === '40001') {
     // A retry can follow a completed save whose response never reached the browser.
     const latest = await context.supabase
       .from('layout_decorations')
       .select('version,decoration')
       .eq('revision_id', revisionId)
+      .retry(false)
       .abortSignal(signal)
       .maybeSingle();
     const existing = layoutDecorationSchema.safeParse(latest.data?.decoration);
@@ -85,7 +87,7 @@ export async function saveLayoutDecoration(
       JSON.stringify(existing.data) === JSON.stringify(input.data.decoration)
     )
       return { version: latest.data.version };
-    return { error: 'This layout has a newer saved version. Your draft was kept in this tab.' };
+    return { status: 409, error: 'This layout has a newer saved version. Your draft was kept in this tab.' };
   }
   if (
     result.error?.code === 'PGRST202' ||

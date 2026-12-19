@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { layoutExtent } from '@/features/alignment/layout-extent';
 import type { PlacementTransform } from '@/features/alignment/visual-model';
 import type { PreparedLayout } from '@/features/layouts/validation';
@@ -67,6 +67,7 @@ export function useLayoutAssets(
   const [unit, setUnit] = useState<'FT' | 'M'>('FT');
   const [kind, setKind] = useState<PlacedLayoutAsset['kind']>('tree');
   const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [moving, setMoving] = useState<{ id: string; point: Point } | null>(null);
   const draftKey = `clearsquare:asset-draft:${data.project.id}:${data.revision.id}`;
@@ -485,7 +486,8 @@ export function useLayoutAssets(
     setSelectedId(id);
   }
   async function save() {
-    if (saving) return;
+    if (saveInFlight.current) return;
+    saveInFlight.current = true;
     setSaving(true);
     setFeedback(null);
     remember(draft);
@@ -528,6 +530,7 @@ export function useLayoutAssets(
           : 'Could not reach the save endpoint. Your draft is still in this tab.',
       );
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   }

@@ -1,19 +1,10 @@
 import type { Point } from '@/lib/geometry';
-import type { ViewerData } from './model';
+import type { PlacedLayoutAsset } from './layout-decoration';
+import { areaIn, type ViewerData, type ViewerPlot } from './model';
 import { usesShivShrustiTrees } from './shivshrusti-landscaping';
 
 const revision = '778bc30c-79a9-4e55-8d76-3835fd10a755';
 export const supeKhurdRoadName = 'Supe Khurd Road';
-
-// Pavement centreline traced in overhead satellite view and mapped to the source layout.
-const beyondNorth: Point[] = [
-  [1260, -1830], [1227, -1592], [1163, -1077], [1113, -771],
-  [1071, -472], [1028, -186], [965, 99], [929, 245],
-];
-const beyondSouth: Point[] = [
-  [681, 1935], [701, 2095], [735, 2255], [790, 2450], [859, 2708],
-  [956, 3056], [1024, 3342], [1100, 3725], [1189, 4115], [1285, 4484], [1382, 4839],
-];
 
 type Feature = ViewerData['features'][number];
 
@@ -21,8 +12,6 @@ export function shivShrustiOuterRoad(data: Pick<ViewerData, 'project' | 'revisio
   if (!usesShivShrustiTrees(data) || data.revision.id !== revision) return;
   return data.features.find(({ key, kind }) => key === 'road-west' && kind === 'road');
 }
-
-const midpoint = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
 export function extendSupeKhurdRoad(road: Feature) {
   const ring = road.ring.slice(0, -1);
@@ -34,35 +23,113 @@ export function extendSupeKhurdRoad(road: Feature) {
   const northWest = cap(865.63, 355);
   if (northEast !== 0 || southEast < 1 || southWest !== southEast + 1 || northWest !== ring.length - 1) return;
 
-  const north = midpoint(ring[northEast], ring[northWest]);
-  const south = midpoint(ring[southEast], ring[southWest]);
-  const centreline: Point[] = [
-    ...beyondNorth, north, [847.39, 700.98], [791.68, 987.33],
-    [743.73, 1298.3], [707.45, 1556.14], south, ...beyondSouth,
-  ];
-  const edge = (points: Point[], join: Point, side: number, northEnd: boolean) =>
-    points.map(([x, y], i): Point => {
-      const before = points[i - 1] ?? (northEnd ? points[i] : join);
-      const after = points[i + 1] ?? (northEnd ? join : points[i]);
-      const dx = after[0] - before[0], dy = after[1] - before[1];
-      const distanceToJoin = Math.hypot(x - join[0], y - join[1]);
-      const halfWidth = 41 + 7 * Math.min(1, distanceToJoin / 300);
-      const scale = (halfWidth * side) / Math.hypot(dx, dy);
-      return [x + dy * scale, y - dx * scale];
+  const northCorner = cap(930.1, 437.09);
+  const southCorner = cap(726.48, 1758.37);
+  if (northCorner <= northEast || southCorner >= southEast || southCorner <= northCorner) return;
+  const boundary = ring.slice(northCorner, southCorner + 1);
+  const northGrass = boundary[0];
+  const southGrass = boundary[boundary.length - 1];
+  const slope = ([x1, y1]: Point, [x2, y2]: Point) => (x2 - x1) / (y2 - y1);
+  const northSlope = slope(northGrass, boundary[1]);
+  const southSlope = slope(boundary[boundary.length - 2], southGrass);
+  const along = ([x, y]: Point, rate: number, targetY: number): Point =>
+    [x + (targetY - y) * rate, targetY];
+
+  // Start with the grass-side edge as traced, then build the road outward at
+  // a consistent width. Carry the grass edge's direction past each corner.
+  const northFar: Point = [1323, -1830];
+  const northBend: Point = [1226, -1077];
+  const southBend: Point = [1019, 3056];
+  const southFar: Point = [1445, 4839];
+  const northStraight = along(northGrass, northSlope, 100);
+  const southStraight = along(southGrass, southSlope, 1875);
+  const bend = ([x1, y1]: Point, [x2, y2]: Point, m1: number, m2: number): Point[] => {
+    const length = y2 - y1;
+    return Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return [
+        (2 * t3 - 3 * t2 + 1) * x1 + (t3 - 2 * t2 + t) * length * m1 +
+          (-2 * t3 + 3 * t2) * x2 + (t3 - t2) * length * m2,
+        y1 + length * t,
+      ];
     });
-  const northEastEdge = edge(beyondNorth, north, 1, true);
+  };
+  const east: Point[] = [
+    northFar,
+    ...bend(northBend, northStraight, slope(northFar, northBend), northSlope),
+    ...boundary,
+    ...bend(southStraight, southBend, southSlope, slope(southBend, southFar)),
+    southFar,
+  ];
+  const westNormal = ([x1, y1]: Point, [x2, y2]: Point): Point => {
+    const dx = x2 - x1, dy = y2 - y1;
+    const length = Math.hypot(dx, dy);
+    return [-dy / length, dx / length];
+  };
+  const offsets = east.map((point, i): Point => {
+    const before = i > 0 ? westNormal(east[i - 1], point) : westNormal(point, east[i + 1]);
+    const after = i < east.length - 1 ? westNormal(point, east[i + 1]) : before;
+    const factor = 126 / (1 + before[0] * after[0] + before[1] * after[1]);
+    return [(before[0] + after[0]) * factor, (before[1] + after[1]) * factor];
+  });
+  const west = east.map(([x, y], i): Point => [x + offsets[i][0], y + offsets[i][1]]);
+  const centreline = east.map(([x, y], i): Point => [x + offsets[i][0] / 2, y + offsets[i][1] / 2]);
+  const frontage = (y: number): Point => {
+    const i = centreline.findIndex(([, py]) => py >= y);
+    if (i <= 0) return centreline[0];
+    const [x1, y1] = centreline[i - 1];
+    const [x2, y2] = centreline[i];
+    return [x1 + ((x2 - x1) * (y - y1)) / (y2 - y1), y];
+  };
   return {
     centreline,
+    frontage,
     feature: {
       ...road,
       label: supeKhurdRoadName,
-      ring: [
-        ...northEastEdge, ...ring.slice(0, southWest),
-        ...edge(beyondSouth, south, 1, false),
-        ...edge(beyondSouth, south, -1, false).reverse(),
-        ...ring.slice(southWest), ...edge(beyondNorth, north, -1, true).reverse(), northEastEdge[0],
-      ],
+      ring: [...east, ...west.reverse(), east[0]],
     },
+  };
+}
+
+/** Follow the two grass corners around the driveway instead of drawing across it. */
+export function shivShrustiGrassOutline(
+  data: Pick<ViewerData, 'project' | 'revision' | 'features'>,
+  ring: Point[],
+): Point[][] {
+  if (!shivShrustiOuterRoad(data)) return [ring];
+  const south = ring.findIndex(([x, y]) => Math.hypot(x - 813.6118, y - 1066.8314) < 0.01);
+  const north = ring.findIndex(([x, y]) => Math.hypot(x - 834.6152, y - 940.5261) < 0.01);
+  if (south < 0 || north !== south + 1) return [ring];
+
+  const northGrassEdge: Point = [876.6358, 947.4915];
+  const southGrassEdge: Point = [855.6283, 1073.7956];
+  return [[northGrassEdge, ...ring.slice(north, -1), ...ring.slice(0, south + 1), southGrassEdge]];
+}
+
+const plotAreaNumber = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+
+export function shivShrustiPlotArea(plot: ViewerPlot) {
+  const area = areaIn(plot, 'are');
+  return area === null ? null : `${plotAreaNumber.format(area)} R`;
+}
+
+export function shivShrustiEntranceGate(
+  data: Pick<ViewerData, 'project' | 'revision' | 'features'>,
+): PlacedLayoutAsset | undefined {
+  if (!shivShrustiOuterRoad(data) || !data.features.some(({ key }) => key === 'road-30-ft'))
+    return;
+
+  // Just inside the junction so the portal spans the internal lane.
+  return {
+    id: '4e65646d-2a6c-4b27-bd4a-3ec97ed354b0',
+    kind: 'gate',
+    x: 903,
+    y: 1014.5,
+    rotation: 9.44,
+    scale: 1,
   };
 }
 

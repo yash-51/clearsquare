@@ -3,6 +3,7 @@ import geometry from '@/fixtures/crystal-city-geometry.json';
 import type { Point } from '@/lib/geometry';
 import type { ViewerData } from './model';
 import { usesShivShrustiTrees } from './shivshrusti-landscaping';
+import { shivShrustiGrassOutline } from './shivshrusti-approach';
 import { insideRing } from './landscape-geometry';
 import { addTree, canopy, createTreeArtwork } from './tree-artwork';
 
@@ -38,11 +39,13 @@ export function createSitePresentation(
   const planting = createTreeArtwork();
   if (!ring.length) return { outline, ...planting };
   if (ring.at(-1)?.[0] !== ring[0][0] || ring.at(-1)?.[1] !== ring[0][1]) ring.push([...ring[0]]);
-  outline.features.push({
-    type: 'Feature',
-    properties: { approximate: true },
-    geometry: { type: 'LineString', coordinates: ring.map(project) },
-  });
+  for (const path of shivShrustiGrassOutline(data, ring)) {
+    outline.features.push({
+      type: 'Feature',
+      properties: { approximate: true },
+      geometry: { type: 'LineString', coordinates: path.map(project) },
+    });
+  }
   const span = Math.max(...ring.map((p) => p[1])) - Math.min(...ring.map((p) => p[1]));
   const radius = span * (crystal ? 0.024 : 0.018);
   const perimeter = ring.slice(1).map((b, i) => Math.hypot(b[0] - ring[i][0], b[1] - ring[i][1]));

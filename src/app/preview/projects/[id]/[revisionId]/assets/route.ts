@@ -27,6 +27,8 @@ export async function POST(
       body.decoration,
       signal,
     );
+    if ('error' in result)
+      return Response.json({ error: result.error }, { headers, status: result.status ?? 200 });
     return Response.json(result, { headers });
   } catch (error) {
     unstable_rethrow(error);

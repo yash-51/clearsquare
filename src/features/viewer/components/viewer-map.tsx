@@ -14,6 +14,7 @@ import siteContextStyles from '../site-context.module.css';
 import styles from '../viewer.module.css';
 import chrome from '../viewer-chrome.module.css';
 import { withSatelliteFocus } from '../satellite-focus';
+import { openingSatelliteTiles } from '../opening-satellite-tiles';
 import { planPalette as palette, type PlotStatusColors } from '../palette';
 import { PlanArtworkLayer } from './plan-artwork-layer';
 import { shreeGaneshRoadLabelDirections } from '../shree-ganesh-artwork';
@@ -41,7 +42,7 @@ import { grassArtwork, landscapingLabel } from '../grass-artwork';
 import { GrassSurface } from './grass-surface';
 import artworkStyles from '../plan-artwork.module.css';
 import { PlacedAssetsLayer } from './placed-assets-layer';
-import { shivShrustiEntranceView } from '../shivshrusti-approach';
+import { shivShrustiEntranceGate, shivShrustiEntranceView, shivShrustiPlotArea } from '../shivshrusti-approach';
 import { useMapIntro } from './use-map-intro';
 import introStyles from './map-intro.module.css';
 import type { LayoutDecoration } from '../layout-decoration';
@@ -177,12 +178,16 @@ export default function ViewerMap({
     () => decoration?.grassAreas?.length ? grassArtwork(decoration.grassAreas, scene.toDisplay) : null,
     [decoration, scene],
   );
-  const placedArtwork = useMemo(
-    () => decoration?.placed.length
-      ? placedAssetArtwork(decoration.placed, scene.toDisplay, scene.metresPerUnit, geometry.coordinates.yAxis)
-      : null,
-    [decoration, scene, geometry.coordinates.yAxis],
-  );
+  const placedArtwork = useMemo(() => {
+    const savedAssets = decoration?.placed ?? [];
+    const defaultGate = savedAssets.some(({ kind }) => kind === 'gate')
+      ? undefined
+      : shivShrustiEntranceGate(geometry);
+    const assets = defaultGate ? [...savedAssets, defaultGate] : savedAssets;
+    return assets.length
+      ? placedAssetArtwork(assets, scene.toDisplay, scene.metresPerUnit, geometry.coordinates.yAxis)
+      : null;
+  }, [decoration, scene, geometry]);
   const baseContext = placement ? getSiteContext(geometry) : null;
   const savedContext = useMemo(
     () =>
@@ -284,6 +289,16 @@ export default function ViewerMap({
     return angle > 90 ? angle - 180 : angle < -90 ? angle + 180 : angle;
   };
   const [labels, setLabels] = useState<string[]>([]);
+  const [areaLabels, setAreaLabels] = useState<string[]>([]);
+  const plotAreas = useMemo(() => {
+    const areas = new globalThis.Map<string, string>();
+    if (!shivShrustiView) return areas;
+    for (const plot of geometry.plots) {
+      const area = shivShrustiPlotArea(plot);
+      if (area) areas.set(plot.id, area);
+    }
+    return areas;
+  }, [geometry, Boolean(shivShrustiView)]);
   const [referenceLabels, setReferenceLabels] = useState<string[]>([]);
   const [featureLabels, setFeatureLabels] = useState<string[]>([]);
   const [amenityVisibility, setAmenityVisibility] = useState({
@@ -300,12 +315,41 @@ export default function ViewerMap({
       camera.zoom !== null &&
       camera.zoom < projectZoom - 2,
     );
-  const satelliteStyle = satellite?.style;
+  const fadeOpeningSatellite = Boolean(data.publication && (hasSahyadriApproach || shivShrustiView));
+  const [openingImageryVisible, setOpeningImageryVisible] = useState(false);
+  const [framedSatellite, setFramedSatellite] = useState<SatellitePreview>();
+  const openingTiles = useRef<{ preview: SatellitePreview; loaded: Set<string>; failed: boolean }>(null);
+  const exploredBeforeIntro = useRef(false);
+  const checkOpeningTiles = (current: maplibre.Map, idle = false) => {
+    if (!fadeOpeningSatellite || openingImageryVisible || !satellite?.visible || satellite.expired) return;
+    const tiles = openingTiles.current;
+    if (tiles?.preview !== satellite.preview || !tiles.loaded.size) return;
+    const required = openingSatelliteTiles(current, siteBounds, satellite.preview);
+    const focusReady = required.length > 0 && required.every((tile) => tiles.loaded.has(tile));
+    // A buyer who pans away can reveal the new viewport when its tiles finish.
+    if (focusReady || (idle && !tiles.failed && current.areTilesLoaded())) setOpeningImageryVisible(true);
+  };
+  const satelliteStyle = !fadeOpeningSatellite || framedSatellite === satellite?.preview
+    ? satellite?.style
+    : undefined;
   const showNaturalImagery = placementEdit?.showNaturalImagery;
   const focusedStyle = useMemo(() => {
     if (!satelliteStyle) return mapStyle;
-    return showNaturalImagery ? satelliteStyle : withSatelliteFocus(satelliteStyle, projectZoom);
-  }, [satelliteStyle, projectZoom, showNaturalImagery]);
+    const style = showNaturalImagery ? satelliteStyle : withSatelliteFocus(satelliteStyle, projectZoom);
+    if (!fadeOpeningSatellite) return style;
+    return {
+      ...style,
+      layers: style.layers.map((layer) =>
+        layer.id === 'satellite' && layer.type === 'raster'
+          ? { ...layer, paint: {
+              ...layer.paint,
+              'raster-opacity': openingImageryVisible ? 1 : 0,
+              'raster-opacity-transition': { duration: reduced ? 0 : 250 },
+            } }
+          : layer,
+      ),
+    } satisfies StyleSpecification;
+  }, [satelliteStyle, projectZoom, showNaturalImagery, fadeOpeningSatellite, openingImageryVisible, reduced]);
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 760px)'),
       motion = window.matchMedia('(prefers-reduced-motion: reduce)'),
@@ -359,7 +403,7 @@ export default function ViewerMap({
     const closeSahyadriView = hasSahyadriApproach && !showingNearby && orientation.pitch >= 5;
     const closeShivShrustiView = shivShrustiView && !showingNearby && orientation.pitch >= 5;
     const shivShrustiZoom = closeShivShrustiView
-      ? isMobilePortrait(clientWidth, clientHeight) ? 0.12 : 0.2
+      ? isMobilePortrait(clientWidth, clientHeight) ? 0.22 : 0.32
       : 0;
     if ((introduction || closeSahyadriView) && isMobilePortrait(clientWidth, clientHeight)) {
       const vertices = scene.plots.features.flatMap(({ geometry }) =>
@@ -439,6 +483,17 @@ export default function ViewerMap({
       .slice(0, 100)
       .map((p) => p.id);
     setLabels((previous) => (previous.join() === nextLabels.join() ? previous : nextLabels));
+    if (plotAreas.size) {
+      const next = scene.plots.features.filter(({ geometry, properties }) => {
+        const id = String(properties?.id);
+        if (!plotAreas.has(id)) return false;
+        const points = geometry.coordinates[0].map(([lng, lat]) => current.project([lng, lat]));
+        const xs = points.map(({ x }) => x);
+        const ys = points.map(({ y }) => y);
+        return Math.max(...xs) - Math.min(...xs) >= 38 && Math.max(...ys) - Math.min(...ys) >= 23;
+      }).map(({ properties }) => String(properties?.id));
+      setAreaLabels((previous) => previous.join() === next.join() ? previous : next);
+    }
     const nextReferenceLabels =
       context?.phaseTwo.labels
         .filter((plot) => {
@@ -489,8 +544,15 @@ export default function ViewerMap({
   };
   useEffect(() => {
     if (!ready || fallback || adjustingPhaseTwo || editingPlacement) return;
+    if (fadeOpeningSatellite && satellite?.preview && framedSatellite !== satellite.preview) {
+      // Fit while the style still has no raster source. Attaching it first can
+      // request tiles near the allowance boundary using the previous camera.
+      if (!framedSatellite && !exploredBeforeIntro.current) fit();
+      setFramedSatellite(satellite.preview);
+      return;
+    }
     fit();
-  }, [ready, fallback, compact, short, reduced, scene, bottomInset, viewBounds, adjustingPhaseTwo, editingPlacement]);
+  }, [ready, fallback, compact, short, reduced, scene, bottomInset, viewBounds, adjustingPhaseTwo, editingPlacement, fadeOpeningSatellite, satellite?.preview]);
   useEffect(() => {
     if (!ready || fallback || !placement || !editingPlacement || fittedEditorSite.current) return;
     fittedEditorSite.current = true;
@@ -517,6 +579,7 @@ export default function ViewerMap({
         (!data.publication || adminMap || data.buyerVisibility?.introAnimation !== false) &&
       ((data.publication && placement && satellite?.visible && !satellite.expired) ||
         (previewIntro && (!satellite || (satellite.visible && !satellite.expired)))) &&
+      (!fadeOpeningSatellite || (openingImageryVisible && !exploredBeforeIntro.current)) &&
       !selected && !showingNearby && !editingPlacement && !adjustment.enabled,
     ),
     () => fittedView(
@@ -526,6 +589,7 @@ export default function ViewerMap({
       !shivShrustiView && !hasSahyadriApproach,
     ),
     Boolean(satellite?.visible),
+    fadeOpeningSatellite && openingImageryVisible,
   );
   const togglePerspective = () => {
     onExplore?.();
@@ -589,7 +653,22 @@ export default function ViewerMap({
               syncCamera();
               updateLabels();
             }}
-            onIdle={updateLabels}
+            onSourceData={(event) => {
+              if (!fadeOpeningSatellite || openingImageryVisible || !satellite?.visible ||
+                  event.sourceId !== 'satellite' || event.tile?.state !== 'loaded' || !event.coord) return;
+              if (openingTiles.current?.preview !== satellite.preview)
+                openingTiles.current = { preview: satellite.preview, loaded: new Set(), failed: false };
+              const { z, x, y } = event.coord.canonical;
+              openingTiles.current.loaded.add(`${z}/${x}/${y}`);
+              checkOpeningTiles(event.target);
+            }}
+            onIdle={(event) => {
+              updateLabels();
+              checkOpeningTiles(event.target, true);
+            }}
+            onMoveStart={(event) => {
+              if (event.originalEvent) exploredBeforeIntro.current = true;
+            }}
             onResize={() => {
               if (ready && !adjustingPhaseTwo && !intro.stage) fit();
             }}
@@ -606,6 +685,7 @@ export default function ViewerMap({
               if (event.originalEvent) onExplore?.();
             }}
             onClick={(event) => {
+              exploredBeforeIntro.current = true;
               if (onPlacementPin) {
                 if (placement && satellite?.visible && !satellite.expired)
                   onPlacementPin([event.lngLat.lng, event.lngLat.lat]);
@@ -641,7 +721,12 @@ export default function ViewerMap({
                 if (
                   satellite.visible && !satellite.expired && imagery.sourceId === 'satellite' && tile &&
                   isAllowedTile(satellite.preview.bounds, satellite.preview.maxZoom, tile.z, tile.x, tile.y)
-                ) onImageryError?.(tile);
+                ) {
+                  if (openingTiles.current?.preview !== satellite.preview)
+                    openingTiles.current = { preview: satellite.preview, loaded: new Set(), failed: true };
+                  else openingTiles.current.failed = true;
+                  onImageryError?.(tile);
+                }
               } else setFallback(true);
             }}
             dragRotate
@@ -866,18 +951,20 @@ export default function ViewerMap({
             )}
             {scene.labels
               .filter((p) => p.id === selected || labels.includes(p.id))
-              .map((p) => (
+              .map((p) => {
+                const area = areaLabels.includes(p.id) ? plotAreas.get(p.id) : undefined;
+                return (
                 <Marker
                   key={p.id}
                   longitude={p.position[0]}
                   latitude={p.position[1]}
-                  pitchAlignment="map"
-                  rotationAlignment="map"
+                  pitchAlignment={area ? 'viewport' : 'map'}
+                  rotationAlignment={area ? 'viewport' : 'map'}
                 >
                   <button
-                    className={chrome.plotLabel}
+                    className={area ? `${chrome.plotLabel} ${chrome.plotLabelWithArea}` : chrome.plotLabel}
                     data-muted={Boolean(matches && !matches.includes(p.id) && selected !== p.id)}
-                    aria-label={`Plot ${p.label}`}
+                    aria-label={area ? `Plot ${p.label}, ${area}` : `Plot ${p.label}`}
                     aria-pressed={selected === p.id}
                     onClick={(e) => {
                       if (onPlacementPin || drawing || assetSelection?.trees) return;
@@ -889,10 +976,12 @@ export default function ViewerMap({
                     {saved.includes(p.id) && (
                       <Bookmark size={9} fill="currentColor" aria-hidden="true" />
                     )}
-                    {p.label}
+                    <span>{p.label}</span>
+                    {area && <span className={chrome.plotArea}>{area}</span>}
                   </button>
                 </Marker>
-              ))}
+                );
+              })}
             {selectedCard && selectedLabel && (
               <Popup
                 ref={plotPopup}
